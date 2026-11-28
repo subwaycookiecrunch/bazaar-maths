@@ -280,7 +280,8 @@ function splitCommerceClauses(tokens) {
         right.some(token => PAY_WORD.test(token.word)) || SHARE_RE.test(rText) || ADD_RE.test(rText) ||
         SUB_RE.test(rText) || right.some(t => t.kind === "percent") || rNums.length >= 1
       ) || /\b(?:half|aadha|adha|double|twice)\b|आधा|आधे|दुगना/iu.test(rText);
-      if (lNums.length > 0 && rHasAction) {
+      const aurVerbJoin = ["और", "aur"].includes(w) && ADD_RE.test(right[0]?.word || "") && lNums.length === 1 && !hasPriceMarker(left, lNums[0]);
+      if (lNums.length > 0 && rHasAction && !aurVerbJoin) {
         explicitSplit.push(left);
         start = i + twoWordSplit;
         i += twoWordSplit - 1;
@@ -368,6 +369,21 @@ function parseClauseOps(tokens, activeCart, textAll) {
 
   const itemName = findItemName(tokens, nums);
 
+  // Per-clause cart item remove / increment edits (supports chained edits like "2 samosa aur jod de aur 10% off...")
+  if (activeCart.length && nums.length === 0 && !/\b(?:nahi|not|no)\b|नहीं/iu.test(clauseText)) {
+    const cartHit = matchExistingCartItem(activeCart, tokens);
+    if (cartHit && /\b(?:remove|delete|drop|cancel|hata|nikal)\b|हटा|निकाल|कैंसिल/iu.test(clauseText)) {
+      return [{ op: "remove_item", name: cartHit.name }];
+    }
+  }
+  if (activeCart.length && nums.length === 1 && !hasPriceMarker(tokens, nums[0]) && !tokens.some(t => t.kind === "currency") &&
+      ADD_RE.test(clauseText) && !/\b(?:nahi|instead|not)\b|नहीं/iu.test(clauseText)) {
+    const cartHit = matchExistingCartItem(activeCart, tokens);
+    if (cartHit && (tokens.some(t => normItem(t.word) === normItem(cartHit.name)) || activeCart.length === 1)) {
+      return [{ op: "add_count", name: cartHit.name, a: nums[0].amount }];
+    }
+  }
+
   // Payment / cash handed over (never swallow explicit discount/subtraction or addition clauses)
   if (nums.length === 1 && isPayment(tokens, nums[0], itemName, clauseText)) {
     return tokens.some(token => token.kind === "no") ? [] : [{ op: "pay", a: nums[0].amount }];
@@ -436,59 +452,28 @@ function parseClauseOps(tokens, activeCart, textAll) {
   return [];
 }
 
-export function parseConversationalMath(before, problem, transcript, uiLang = "hi") {
+export function extractCommerceActions(before, problem, transcript) {
   if (problem.challenge || typeof transcript !== "string" || !transcript.trim()) return null;
   const text = transcript.trim();
   const tokens = tokenize(text);
   if (!tokens.length) return null;
 
-  const lowText = text.toLowerCase();
-  if (/^\s*(?:undo|अंडू|पिछला\s*हटाओ)\s*$/iu.test(lowText)) {
-    return { ...before, _undo: true, coach: null };
-  }
-  if (/^\s*(?:reset|restart|clear\s*all|start\s*over|शुरू\s*से|फिर\s*से)\s*$/iu.test(lowText)) {
-    return { ...initialState(), _reset: true };
-  }
-
   const cartItems = before.strategy?.type === "cart" ? before.strategy.items : [];
 
-  // Existing-cart editing commands (add_count, remove_item, recount/reprice)
   if (cartItems.length) {
     const nums = commerceQuantities(tokens);
     const targetItem = matchExistingCartItem(cartItems, tokens);
-
     if (targetItem && /\b(?:remove|delete|drop|cancel|hata|nikal)\b|हटा|निकाल|कैंसिल/iu.test(text) && !nums.length) {
-      const next = applyActions(before, problem, [{ op: "remove_item", name: targetItem.name }], text, "", "steps");
-      if (next) {
-        const reply = formatConversationalReply(next, problem, "", uiLang);
-        return reply ? { ...next, coach: { text: reply } } : next;
-      }
+      return [{ op: "remove_item", name: targetItem.name }];
     }
-
     const payment = nums.length === 1 && isPayment(tokens, nums[0], findItemName(tokens, nums), text);
     if (targetItem && nums.length === 1 && !payment && /\b(?:more|aur|extra|add|jod|daal)\b|और|जोड़|डाल|एड|ऐड/iu.test(text) &&
         !/\b(?:nahi|instead|not)\b|नहीं/iu.test(text)) {
-      const next = applyActions(before, problem, [{ op: "add_count", name: targetItem.name, a: nums[0].amount }], text, "", "steps");
-      if (next) {
-        const reply = formatConversationalReply(next, problem, "", uiLang);
-        return reply ? { ...next, coach: { text: reply } } : next;
-      }
+      return [{ op: "add_count", name: targetItem.name, a: nums[0].amount }];
     }
-
     if (targetItem && nums.length === 2 && /\b(?:nahi|instead|not)\b|नहीं|बदले|जगह/iu.test(text)) {
       const isPrice = tokens.some(t => t.kind === "currency") || /\b(?:price|rate|ka|ki|ke)\b|दाम|रुपय|वाले/iu.test(text);
-      const next = applyActions(
-        before,
-        problem,
-        [{ op: isPrice ? "reprice" : "recount", name: targetItem.name, a: nums[1].amount }],
-        text,
-        "",
-        "steps",
-      );
-      if (next) {
-        const reply = formatConversationalReply(next, problem, "", uiLang);
-        return reply ? { ...next, coach: { text: reply } } : next;
-      }
+      return [{ op: isPrice ? "reprice" : "recount", name: targetItem.name, a: nums[1].amount }];
     }
   }
 
@@ -505,16 +490,27 @@ export function parseConversationalMath(before, problem, transcript, uiLang = "h
 
   if (!ops.length) return null;
   const hasRealItem = ops.some(op => op.op === "item");
-  // On school lesson problems, only intercept via commerce parser if a new non-lesson cart item
-  // or cart action was introduced so ambiguous lesson wording ("छूट मिली") keeps exact lesson behavior.
   if (!problem.free && !before.strategy && !hasRealItem) return null;
   if (!problem.free && before.strategy?.type !== "cart" && !hasRealItem && !ops.some(op => op.op === "pay" || op.op === "share")) {
     return null;
   }
+  return hasRealItem ? [...ops.filter(op => op.op !== "pay"), ...ops.filter(op => op.op === "pay")] : ops;
+}
 
-  // A speaker can state the cash first and describe what they bought afterward.
-  // The receipt needs its items before it can calculate any change.
-  const actions = hasRealItem ? [...ops.filter(op => op.op !== "pay"), ...ops.filter(op => op.op === "pay")] : ops;
+export function parseConversationalMath(before, problem, transcript, uiLang = "hi") {
+  if (problem.challenge || typeof transcript !== "string" || !transcript.trim()) return null;
+  const text = transcript.trim();
+  const lowText = text.toLowerCase();
+  if (/^\s*(?:undo|अंडू|पिछला\s*हटाओ)\s*$/iu.test(lowText)) {
+    return { ...before, _undo: true, coach: null };
+  }
+  if (/^\s*(?:reset|restart|clear\s*all|start\s*over|शुरू\s*से|फिर\s*से)\s*$/iu.test(lowText)) {
+    return { ...initialState(), _reset: true };
+  }
+
+  const actions = extractCommerceActions(before, problem, text);
+  if (!actions?.length) return null;
+
   const next = applyActions(before, problem, actions, text, "", "steps");
   if (!next) return null;
   const finalReply = formatConversationalReply(next, problem, "", uiLang);

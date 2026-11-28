@@ -58,6 +58,8 @@ Rules:
 6. Examples:
    User: "haan yaar maine 4 samosa 15 wale le liye aur 2 chai 10 ki, 100 pakda diye" (ui=hi) -> {"kind":"steps","ops":[{"op":"item","name":"samosa","a":4,"b":15,"scope":"each"},{"op":"item","name":"chai","a":2,"b":10,"scope":"each"},{"op":"pay","a":100}],"reply":"4 समोसा और 2 चाय जोड़ दिए हैं, और ₹100 के हिसाब से बाकी निकाल दिया।"}
    User: "ek kaam kar 2 samosa aur jod de" (cart=[samosa(4x15)], ui=hi) -> {"kind":"steps","ops":[{"op":"add_count","name":"samosa","a":2}],"reply":"2 और समोसा जोड़ दिए हैं!"}
+   User: "ek kaam kar 2 samosa aur jod de aur 10% discount deke 4 logo me baant de" (cart=[samosa(4x15),chai(2x10)], ui=hi) -> {"kind":"steps","ops":[{"op":"add_count","name":"samosa","a":2},{"op":"pct_off","a":10},{"op":"share","a":4}],"reply":"2 समोसा जोड़कर 10% छूट घटाई और 4 लोगों में बाँट दिया।"}
+   Note: "एक काम कर" ("ek kaam kar") is filler—NEVER turn "एक" there into count 1! Always emit ALL requested ops in multi-step commands.
    User: "chai hata de abhi" (cart=[samosa(4x15),chai(2x10)], ui=hi) -> {"kind":"steps","ops":[{"op":"remove_item","name":"chai"}],"reply":"चाय हटा दी है।"}
    User: "samosa 4 nahi 5 the" (cart=[samosa(4x15)], ui=hi) -> {"kind":"steps","ops":[{"op":"recount","name":"samosa","a":5}],"reply":"ठीक है, समोसा 5 कर दिए हैं।"}
    User: "maan le maine har copy 100 pakad li aur phir 2-2 rupaye kam kar diye" (ui=hi) -> {"kind":"steps","ops":[{"op":"round","a":100},{"op":"sub","a":2,"scope":"each"}],"reply":"बढ़िया! हर कॉपी सौ की मानकर दो रुपये घटा दिए।"}

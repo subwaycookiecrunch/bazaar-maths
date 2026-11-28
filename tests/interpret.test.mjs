@@ -309,6 +309,13 @@ test("general client-side commerce parser handles arbitrary everyday Hinglish, E
   assert.equal(sVeg._switchToStudio, true);
   assert.equal(working(sVeg, p).summary.total, 110);
   assert.equal(working(sVeg, p).summary.short.short, 10);
+
+  // Chained cart increment + discount + share ("एक काम कर दो समोसा और जोड दे और 10 प्रतिशत discount दे के चार लोगों में बांट दे.")
+  const sChained = await interpretTurn(sVoice2, studio, "एक काम कर दो समोसा और जोड दे और 10 प्रतिशत discount दे के चार लोगों में बांट दे.", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(working(sChained, studio).cart.items[0].count, 6);
+  assert.equal(working(sChained, studio).summary.total, 99);
+  assert.equal(working(sChained, studio).summary.change.change, 1);
+  assert.equal(working(sChained, studio).summary.perPerson.each, 24.75);
 });
 
 test("a Hindi payment for the cart stays separate from purchases in one turn or the next", async () => {

@@ -1,5 +1,5 @@
 import { applyActions, applyMeaning, applyTurn, currentTotal, formatConversationalReply, initialState, turnParts, working } from "./lesson.mjs";
-import { parseConversationalMath } from "./commerce.mjs";
+import { extractCommerceActions, parseConversationalMath } from "./commerce.mjs";
 import { quantities, tokenize } from "./numbers.mjs";
 
 const explicitMath = new Set(["round", "put", "add", "sum", "subtract", "split", "multiply", "divide", "said", "correction", "+", "-", "×"]);
@@ -257,9 +257,21 @@ async function interpretPart(before, problem, text, signal, options = {}) {
     if (kind === "reset") return { ...initialState(), _reset: true };
     if (kind === "coach" && reply) return { ...before, prompt: null, coach: { text: reply } };
 
-    const safeActions = groundedActions(actions, values, before, problem, text);
+    const rawSafeActions = groundedActions(actions, values, before, problem, text);
+    const commerceOps = !before.prompt?.code && (problem.free || !lessonItemsRe.test(text) || before.strategy?.type === "cart")
+      ? extractCommerceActions(before, problem, text)
+      : null;
+    const groundedCommerce = commerceOps ? groundedActions(commerceOps, values, before, problem, text) : null;
+    const ekIdiomMisread = Boolean(rawSafeActions && groundedCommerce &&
+      /\b(?:ek\s+kaam|one\s+thing)\b|एक\s+काम/iu.test(text) &&
+      rawSafeActions.some(a => a.op === "add_count" && a.a === 1) &&
+      groundedCommerce.some(a => a.op === "add_count" && a.a > 1));
+    const useCommerce = Boolean(groundedCommerce && rawSafeActions &&
+      (groundedCommerce.length > rawSafeActions.length || ekIdiomMisread));
+    const safeActions = useCommerce ? groundedCommerce : rawSafeActions;
+    const effectiveReply = useCommerce ? "" : (reply || "");
     if (safeActions) {
-      const next = applyActions(before, problem, safeActions, text, reply || "", kind || "steps");
+      const next = applyActions(before, problem, safeActions, text, effectiveReply, kind || "steps");
       if (next) {
         // Never allow an LLM response to silently collapse, split, or drop an explicit fast-parsed count > 1.
         const fastTotal = currentTotal(fast, problem);
@@ -272,7 +284,7 @@ async function interpretPart(before, problem, text, signal, options = {}) {
         const nextAdjDelta = next.adjustments.length - before.adjustments.length;
         const droppedAdj = fastAdjDelta > 1 && nextAdjDelta < fastAdjDelta;
         const resolved = (droppedCount || droppedAdj) ? fast : next;
-        const safeBaseReply = sanitizeModelReply(reply || "", resolved, problem, values);
+        const safeBaseReply = sanitizeModelReply(effectiveReply, resolved, problem, values);
         const finalReply = formatConversationalReply(resolved, problem, safeBaseReply, options.uiLang || "hi");
         const enriched = finalReply && !resolved.prompt ? { ...resolved, coach: { text: finalReply } } : resolved;
         const introducedForeignCart = !problem.free && resolved.strategy?.type === "cart" && before.strategy?.type !== "cart";
