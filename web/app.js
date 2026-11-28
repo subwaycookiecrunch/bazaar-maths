@@ -779,10 +779,11 @@ function renderWork(board) {
     else if (row.tag === "per_person") eqWrap.append(element("span", "row-badge", t().eachTag));
     card.append(eqWrap);
     const showQuote = row.quote && row.quote !== lastQuote;
-    if (showQuote || row.revision) {
+    const showRevision = row.revision && (!showQuote || row.revision !== row.quote);
+    if (showQuote || showRevision) {
       const quotes = element("div", "quotes");
       if (showQuote) quotes.append(spoken(row.quote));
-      if (row.revision) quotes.append(spoken(row.revision, "spoken revision"));
+      if (showRevision) quotes.append(spoken(row.revision, "spoken revision"));
       card.append(quotes);
     }
     if (row.quote) lastQuote = row.quote;

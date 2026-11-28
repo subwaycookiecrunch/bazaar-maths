@@ -279,4 +279,34 @@ test("general client-side commerce parser handles arbitrary everyday Hinglish, E
   const sDiscShare = await interpretTurn(sRem, studio, "10% discount देके 4 लोगों में बाँट दो", undefined, { uiLang: "hi", hosted: true });
   assert.equal(working(sDiscShare, studio).summary.total, 81);
   assert.equal(working(sDiscShare, studio).summary.perPerson.each, 20.25);
+
+  // Unpunctuated speech with ₹ currency prefixes, Hindi pronoun "उसके लिए", fresh-order restart, and discount/add with "दिया/दिए"
+  const sVoice1 = await interpretTurn(initialState(), p, "मैंने दो समोसे ₹15 के लिए दो चाय ₹10 की ली और उसके लिए मैं ₹100 दिए", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(sVoice1._switchToStudio, true);
+  assert.deepEqual(working(sVoice1, p).cart.items.map(i => `${i.count} ${i.name}x${i.price}`), ["2 samosax15", "2 chaix10"]);
+  assert.equal(working(sVoice1, p).summary.total, 50);
+  assert.equal(working(sVoice1, p).summary.change.change, 50);
+
+  const sVoice2 = await interpretTurn(sVoice1, studio, "मैंने चार समोसे 15 के और दो चाय 10 की ले ली ₹100 दिए", undefined, { uiLang: "hi", hosted: true });
+  assert.deepEqual(working(sVoice2, studio).cart.items.map(i => `${i.count} ${i.name}x${i.price}`), ["4 samosax15", "2 chaix10"]);
+  assert.equal(working(sVoice2, studio).summary.total, 80);
+  assert.equal(working(sVoice2, studio).summary.change.change, 20);
+  assert.ok(working(sVoice2, studio).rows.every(r => !r.revision));
+
+  const sNewBill = await interpretTurn(sVoice2, studio, "120 की सब्जी 80 का दूध लिया 500 दिए", undefined, { uiLang: "hi", hosted: true });
+  assert.deepEqual(working(sNewBill, studio).cart.items.map(i => `${i.count} ${i.name}x${i.price}`), ["1 sabzix120", "1 milkx80"]);
+  assert.equal(working(sNewBill, studio).summary.total, 200);
+  assert.equal(working(sNewBill, studio).summary.change.change, 300);
+
+  const sDiscDiya = await interpretTurn(sNewBill, studio, "50 रुपये का डिस्काउंट दिया", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(working(sDiscDiya, studio).summary.total, 150);
+  const sAddDiye = await interpretTurn(sDiscDiya, studio, "10 रुपये और जोड़ दिए", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(working(sAddDiye, studio).summary.total, 160);
+  assert.equal(working(sAddDiye, studio).summary.change.change, 340);
+
+  // Unseen vegetable nouns on Lesson 1 without punctuation or "और" should also auto-switch cleanly
+  const sVeg = await interpretTurn(initialState(), p, "मैंने 2 टमाटर 40 के लिए 1 गोभी 30 की ली 100 दिए", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(sVeg._switchToStudio, true);
+  assert.equal(working(sVeg, p).summary.total, 110);
+  assert.equal(working(sVeg, p).summary.short.short, 10);
 });

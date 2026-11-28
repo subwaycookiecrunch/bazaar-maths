@@ -4,28 +4,40 @@ import { quantities, tokenize } from "./numbers.mjs";
 const LESSON_WORDS = new Set(["copy", "copies", "kopi", "notebook", "notebooks", "pencil", "pencils", "कॉपी", "कॉपियां", "कॉपियाँ", "कॉपियों", "कापी", "पेंसिल", "पेंसिलें", "पेंसिलों"]);
 
 const STOP_WORDS = new Set([
-  "हां", "हाँ", "हा", "यार", "भाई", "अरे", "सुन", "सुनो", "देख", "देखो", "मतलब", "अच्छा", "एकदम",
+  "हां", "हाँ", "हा", "यार", "भाई", "भैया", "भइया", "अंकल", "दोस्त", "सर", "मैडम", "दीदी",
+  "अरे", "सुन", "सुनो", "देख", "देखो", "मतलब", "अच्छा", "एकदम", "चलो", "ठीक", "सही", "पक्का",
   "मैं", "मैंने", "हम", "हमने", "तुम", "आप", "उसमें", "उसमे", "इसमें", "इसमे", "यह", "ये", "वो", "वह",
+  "उसका", "उसकी", "उसके", "उसको", "उससे", "उसने", "उसे", "उसी", "उनका", "उनकी", "उनके", "उनको", "उनसे", "उन्होंने", "उन्हें",
+  "इसका", "इसकी", "इसके", "इसको", "इससे", "इसने", "इसे", "इसी", "इनका", "इनकी", "इनके", "इनको", "इनसे", "इन्होंने", "इन्हें",
+  "मेरा", "मेरी", "मेरे", "मुझे", "मुझको", "मुझसे", "हमारा", "हमारी", "हमारे", "हमें", "हमको",
+  "तुम्हारा", "तुम्हारी", "तुम्हारे", "तुम्हें", "तुमको", "आपका", "आपकी", "आपके", "आपको", "अपना", "अपनी", "अपने", "खुद",
   "आज", "अभी", "फिर", "अब", "तो", "भी", "ही", "बस", "और", "तथा", "ऐसी", "ऐसे", "ऐसा", "वाला", "वाली", "वाले",
+  "लेकिन", "मगर", "परन्तु", "क्योंकि", "क्यूंकि", "यानी", "यानि", "वही", "यही", "कोई", "कुछ", "किसी", "कहाँ", "कहा", "कैसे",
+  "कितना", "कितने", "कितनी", "कौन", "क्या", "यहाँ", "वहाँ", "बदले", "जगह", "अलावा", "साथ",
   "ली", "लीं", "लिया", "लिए", "लिये", "ले", "लो", "लेना", "लेनी", "लेली", "लेलो", "लेके", "लेकर", "खरीदा", "खरीदी", "खरीदे", "खरीद",
   "दिया", "दिए", "दिये", "धिया", "धिये", "दी", "दे", "दो", "दें", "देना", "पकड़ा", "पकड़ाए", "पकड़ाये", "कर", "करो", "करें", "किया", "किए", "किये", "करके",
-  "था", "थी", "थे", "है", "हैं", "हुआ", "हुए", "हुई", "रहा", "रही", "रहे", "गया", "गई", "गये", "गए", "बना", "बने",
-  "का", "की", "के", "को", "में", "से", "पर", "पे", "तक", "ने", "हर", "हरेक", "प्रत्येक", "प्रति", "कुल", "मिलाकर", "मिलाके", "सब", "सबका",
-  "पूरे", "पूरा", "सारे", "सारा", "दुकानदार", "बारे", "बात", "कह", "बोल", "कहना", "समझ",
-  "रुपया", "रुपये", "रुपए", "रुपय", "रूपये", "रूपए", "रुपियो", "रुपयो", "नोट", "पैसे", "बिल", "हिसाब", "कीमत", "दाम", "भाव",
+  "था", "थी", "थे", "है", "हैं", "हुआ", "हुए", "हुई", "रहा", "रही", "रहे", "गया", "गयी", "गई", "गये", "गए", "बना", "बने",
+  "होगा", "होगी", "होंगे", "पड़ेगा", "पड़े", "लगा", "लगे", "लगी", "लगेंगे", "बताओ", "लगाओ", "निकालो", "गा", "गी", "गे",
+  "का", "की", "के", "को", "में", "मे", "से", "पर", "पे", "तक", "ने", "हर", "हरेक", "प्रत्येक", "प्रति", "कुल", "मिलाकर", "मिलाके",
+  "सब", "सबका", "सबके", "सबको", "सभी", "सारी", "सारा", "पूरे", "पूरा", "सारे", "दुकानदार", "बारे", "बात", "कह", "बोल", "कहना", "समझ",
+  "रुपया", "रुपये", "रुपए", "रुपय", "रूपये", "रूपए", "रुपियो", "रुपयो", "नोट", "पैसे", "पैसा", "पेमेंट", "कैश", "बकाया", "खुल्ला", "छुट्टा",
+  "बिल", "हिसाब", "कीमत", "दाम", "भाव", "टोटल",
   "काम", "चीज", "चीज़", "चीजें", "चीज़ें", "सामान", "लोग", "लोगों", "दोस्तों", "तरीके", "नहीं", "नही", "ना",
-  "पर्सेंट", "परसेंट", "प्रतिशत", "डिस्काउंट", "छूट", "बचे", "बाकी", "वापस", "कम", "घटा", "जोड़", "ऐड", "एड", "हटा", "निकाल", "बाँट", "बांट", "आधा", "आधे", "आधी",
-  "hey", "hi", "hello", "bro", "dude", "yaar", "bhai", "haan", "han", "ok", "okay", "please", "pls",
-  "i", "we", "you", "me", "my", "our", "he", "she", "they", "it", "this", "that", "these", "those",
+  "पर्सेंट", "परसेंट", "प्रतिशत", "डिस्काउंट", "छूट", "बचे", "बचेंगे", "बाकी", "वापस", "मिलेंगे", "कम", "घटा", "जोड़", "ऐड", "एड", "हटा", "निकाल", "बाँट", "बांट", "आधा", "आधे", "आधी",
+  "hey", "hi", "hello", "bro", "dude", "yaar", "bhai", "bhaiya", "uncle", "dost", "shopkeeper", "dukaandar", "cashier", "sir", "madam", "didi",
+  "haan", "han", "ok", "okay", "please", "pls",
+  "i", "we", "you", "me", "my", "mine", "our", "he", "she", "they", "it", "this", "that", "these", "those", "him", "her", "his", "their", "them",
   "bought", "buy", "got", "get", "getting", "took", "take", "taking", "purchased", "purchase", "ordered", "order",
-  "have", "had", "has", "was", "were", "is", "are", "am", "make", "made", "give", "gave", "given", "paid", "pay", "paying",
+  "have", "had", "has", "was", "were", "is", "are", "am", "make", "made", "give", "gave", "given", "paid", "pay", "paying", "payment",
   "and", "or", "then", "also", "more", "extra", "another", "other", "with", "of", "for", "at", "in", "on", "to", "from", "by", "as",
   "a", "an", "the", "some", "each", "every", "per", "apiece", "total", "altogether", "overall", "combined",
-  "rupee", "rupees", "rs", "inr", "bucks", "dollars", "note", "cash", "bill", "amount", "price", "rate", "cost",
+  "rupee", "rupees", "rs", "inr", "bucks", "dollars", "note", "cash", "bill", "amount", "price", "rate", "cost", "paisa", "paise", "balance", "remaining", "rest", "return", "returned",
   "people", "persons", "friends", "ways", "members", "item", "items", "thing", "things", "percent", "pct",
   "discount", "off", "gst", "tax", "tip", "change", "left", "back", "remove", "delete", "drop", "add", "added",
-  "split", "share", "divide", "divided", "half", "halve", "double", "twice", "not", "no", "instead", "actually", "sorry",
-  "maine", "humne", "usme", "usmein", "isme", "ismein", "phir", "fir", "ab", "abhi", "kar", "karo", "karke",
+  "split", "share", "divide", "divided", "half", "halve", "double", "twice", "not", "no", "instead", "actually", "sorry", "same", "here", "there",
+  "maine", "humne", "usme", "usmein", "isme", "ismein", "uske", "uska", "uski", "usko", "usse", "usne", "iske", "iska", "iski", "isko", "isse", "isne",
+  "unke", "unka", "unki", "mera", "meri", "mere", "mujhe", "humara", "humari", "humare", "apna", "apni", "apne", "sabke", "sabko", "sabhi", "sabka", "wahi",
+  "phir", "fir", "ab", "abhi", "kar", "karo", "karke", "lekin", "magar", "kyunki", "yani", "chalo", "theek", "thik", "sahi", "kitna", "kitne", "kitni", "kaise",
   "le", "li", "liya", "liye", "leke", "lekar", "kharida", "kharidi", "kharide", "di", "diya", "diye", "pakda", "pakdaye",
   "wale", "wali", "wala", "ka", "ki", "ke", "ko", "me", "mein", "se", "pe", "par", "har", "kul", "milakar", "milake",
   "nahi", "nahin", "ek", "kaam", "hata", "jod", "baant", "aadha", "adha", "dugna", "log", "logo", "logon", "ban", "bana", "hue", "hua",
@@ -35,7 +47,7 @@ const CONTAINERS = new Set([
   "plate", "plates", "cup", "cups", "glass", "glasses", "bowl", "bowls", "packet", "packets", "pack", "packs",
   "bottle", "bottles", "box", "boxes", "piece", "pieces", "pc", "pcs", "kg", "kilo", "kilos", "gram", "grams",
   "gm", "liter", "litre", "liters", "litres", "dozen", "dozens", "pair", "pairs", "set", "sets", "bag", "bags",
-  "प्लेट", "कप", "गिलास", "कटोरी", "पैकेट", "बोतल", "डिब्बा", "पीस", "नग", "किलो", "ग्राम", "लीटर", "दर्जन", "जोड़ी", "थैली",
+  "प्लेट", "प्लेटें", "कप", "गिलास", "कटोरी", "कटोरियां", "पैकेट", "पैकेट्स", "बोतल", "बोतलें", "डिब्बा", "डिब्बे", "डब्बा", "डब्बे", "पीस", "पीसेस", "नग", "किलो", "ग्राम", "लीटर", "दर्जन", "जोड़ी", "थैली", "थैले",
 ]);
 
 const ITEM_CANON = new Map([
@@ -75,11 +87,11 @@ const ITEM_CANON = new Map([
   ["चावल", "rice"], ["दाल", "dal"], ["आटा", "atta"],
 ]);
 
-const PAY_RE = /(?:\b(?:paid|gave|given|pay|paying|cash|bucks|note|pakda|pakdae|pakdaye|diya|diye|dia)\b|दिए|दिये|दिया|धिये|धिया|पकड़ा|पकड़ाए|पकड़ाये|नोट|चुकता)/iu;
-const PCT_ADD_RE = /(?:\b(?:tax|gst|tip|extra|add|added|increase|plus|badha)\b|टैक्स|जीएसटी|जोड़|बढ़ा)/iu;
+const PAY_RE = /(?:\b(?:paid|gave|given|pay|paying|cash|bucks|note|pakda|pakdae|pakdaye|diya|diye|dia)\b|दिए|दिये|दिया|धिये|धिया|पक[ड़ड]ा(?:ए|ये)?|नोट|चुकता)/iu;
+const PCT_ADD_RE = /(?:\b(?:tax|gst|tip|extra|add|added|increase|plus|badha)\b|टैक्स|जीएसटी|जो[ड़ड]|ब[ढ़ढ]ा)/iu;
 const SHARE_RE = /(?:\b(?:share|split|divide|divided|among|people|persons|friends|ways|members|baant|bant|sabko)\b|बाँट|बांट|लोग|लोगों|दोस्तों|सबको|हिस्से)/iu;
 const SUB_RE = /(?:\b(?:subtract|minus|less|deduct|reduce|remove|discount|off|kam|ghata|ghatae|ghataya)\b|घटा|घटाया|घटाए|कम|माइनस|काट|डिस्काउंट|छूट)/iu;
-const ADD_RE = /(?:\b(?:add|added|plus|extra|increase|jod|badha)\b|जोड़|जोड़ा|जोड़िए|बढ़ा|एड|ऐड|डाल)/iu;
+const ADD_RE = /(?:\b(?:add|added|plus|extra|increase|jod|badha)\b|जो[ड़ड](?:ा|ो|िए)?|ब[ढ़ढ]ा(?:या|ए|ओ)?|एड|ऐड|डाल)/iu;
 const TOTAL_SCOPE_RE = /(?:\b(?:total|altogether|combined|all\s+together|kul|milakar|milake|sabka)\b|कुल|मिलाकर|मिलाके|सबका)/iu;
 const EACH_SCOPE_RE = /(?:\b(?:each|every|per|apiece|har|harek|prati|pratyek)\b|हर|हरेक|प्रत्येक|प्रति|वाले|वाली|वाला)/iu;
 const PRINTED_PRICE_RE = /\b(?:same\s+price|same\s+rate|wahi\s+daam|printed)\b|वही\s*दाम|उसी\s*भाव|छप/iu;
@@ -112,8 +124,8 @@ function isTokenInsideNumber(index, nums) {
 }
 
 const VERB_BEFORE_DO = new Set([
-  "कर", "जोड़", "घटा", "हटा", "निकाल", "डाल", "बाँट", "बांट", "दे", "मान", "रख",
-  "बता", "समझा", "खोल", "बदल", "बढ़ा", "कम", "छोड़", "लगा", "काट", "बेच", "खरीद",
+  "कर", "जोड़", "जोड", "घटा", "हटा", "निकाल", "डाल", "बाँट", "बांट", "दे", "मान", "रख",
+  "बता", "समझा", "खोल", "बदल", "बढ़ा", "बढा", "कम", "छोड़", "छोड", "लगा", "काट", "बेच", "खरीद",
   "kar", "jod", "ghata", "hata", "nikal", "daal", "baant", "bant", "de", "maan", "rakh", "bata",
 ]);
 const IDIOM_AFTER_EK = new Set(["काम", "बात", "मिनट", "सेकंड", "पल", "दफा", "बार", "kaam", "baat", "minute", "second"]);
@@ -147,6 +159,76 @@ function hasCompleteClauseBeforeComma(tokens) {
   return false;
 }
 
+const TRAILING_CLAUSE_WORDS = new Set([
+  "ली", "लीं", "ले", "लो", "लिया", "लिए", "लिये", "लेली", "लेलो", "खरीदा", "खरीदी", "खरीदे",
+  "दिया", "दिए", "दिये", "धिया", "धिये", "दी", "दे", "पकड़ा", "पकड़ाए", "पकड़ाये",
+  "डाला", "डाली", "डाले", "घटाया", "बढ़ाया", "बढाया", "बाँटा", "बांटा", "हुआ", "हुई", "हुए",
+  "के", "का", "की", "को", "में", "मे", "से", "पर", "पे", "तक", "वाले", "वाली", "वाला",
+  "रुपया", "रुपये", "रुपए", "रुपय", "रूपये", "रूपए", "रुपियो", "रुपयो", "नोट", "पैसे", "पैसा",
+  "पर्सेंट", "परसेंट", "प्रतिशत", "लोग", "लोगों", "दोस्तों",
+  "bought", "buy", "got", "took", "take", "ordered", "purchased", "paid", "gave", "given",
+  "rupee", "rupees", "rs", "inr", "bucks", "dollars", "note", "cash",
+  "each", "every", "per", "apiece", "total", "altogether", "combined", "percent", "pct",
+  "discount", "off", "gst", "tax", "people", "persons", "friends", "ways",
+  "ka", "ki", "ke", "ko", "me", "mein", "se", "pe", "par", "wala", "wali", "wale",
+  "li", "liya", "liye", "le", "kharida", "kharidi", "kharide", "di", "diya", "diye",
+]);
+
+function splitContinuousSubclauses(tokens, clauseText) {
+  const nums = commerceQuantities(tokens);
+  if (nums.length <= 1) return [tokens];
+
+  for (let i = 1; i < tokens.length; i++) {
+    if (nums.some(n => i > n.start && i < n.end)) continue;
+    const tok = tokens[i];
+    const prev = tokens[i - 1];
+    // Never cut right between a prefix currency symbol ("₹", "Rs") and its digits.
+    if (["₹", "rs", "आरएस", "$"].includes(prev?.word) && nums.some(n => n.start === i)) continue;
+    // Keep trailing postpositions, unit currency words, and completed-clause verbs with the left clause.
+    if (TRAILING_CLAUSE_WORDS.has(tok.word) || tok.kind === "percent") continue;
+    // Keep auxiliary "दो"/"do" after an action verb ("कर दो", "बाँट दो") attached to the left clause.
+    if (["दो", "do"].includes(tok.word) && VERB_BEFORE_DO.has(prev?.word)) continue;
+    // Keep unit currency nouns ("रुपये", "rupees") attached to the preceding number.
+    if (tok.kind === "currency" && !["₹", "rs", "आरएस", "$"].includes(tok.word) && nums.some(n => n.end === i)) continue;
+
+    const left = tokens.slice(0, i);
+    const right = tokens.slice(i);
+    const lNums = commerceQuantities(left);
+    const rNums = commerceQuantities(right);
+    if (!lNums.length) continue;
+    const rText = right.map(t => t.word).join(" ");
+    const rHasHalve = /\b(?:half|aadha|adha|double|twice|dugna|doguna)\b|आधा|आधे|आधी|दुगना|दोगुना/iu.test(rText);
+    if (!rNums.length && !rHasHalve) continue;
+
+    const lOps = parseClauseOps(left, [], clauseText);
+    if (lOps.length !== 1) continue;
+    const lOp = lOps[0];
+
+    if (lOp.op === "item") {
+      const rItemName = findItemName(right, rNums);
+      const rIsNonItem = PAY_RE.test(rText) || SHARE_RE.test(rText) || SUB_RE.test(rText) ||
+        ADD_RE.test(rText) || right.some(t => t.kind === "percent") || rHasHalve;
+      if (lNums.length === 1) {
+        const rightDiffItem = Boolean(rItemName && rItemName !== lOp.name &&
+          (rNums.length >= 2 || hasPriceMarker(right, rNums[0]) || right.some(t => t.kind === "currency")));
+        if (!rightDiffItem && !rIsNonItem) continue;
+        // Avoid splitting "हर <item> 15 वाला" before "4 <verb>" when no new item/payment starts.
+        if (rItemName === lOp.name && !rIsNonItem) continue;
+      } else if (!rItemName && !rIsNonItem) {
+        continue;
+      }
+    }
+
+    const rSeed = lOp.op === "item" ? [{ name: lOp.name, count: lOp.a, price: lOp.b }] : [];
+    const subParts = splitContinuousSubclauses(right, clauseText);
+    const firstRightOps = parseClauseOps(subParts[0], rSeed, clauseText);
+    if (firstRightOps.length > 0) {
+      return [left, ...subParts];
+    }
+  }
+  return [tokens];
+}
+
 function splitCommerceClauses(tokens) {
   const firstBreak = [];
   let cur = [];
@@ -172,7 +254,7 @@ function splitCommerceClauses(tokens) {
   }
   if (cur.length) firstBreak.push(cur);
 
-  const out = [];
+  const explicitSplit = [];
   for (const clause of firstBreak) {
     const nums = commerceQuantities(clause);
     let start = 0;
@@ -198,15 +280,16 @@ function splitCommerceClauses(tokens) {
         SUB_RE.test(rText) || right.some(t => t.kind === "percent") || rNums.length >= 1
       ) || /\b(?:half|aadha|adha|double|twice)\b|आधा|आधे|दुगना/iu.test(rText);
       if (lNums.length > 0 && rHasAction) {
-        out.push(left);
+        explicitSplit.push(left);
         start = i + twoWordSplit;
         i += twoWordSplit - 1;
       }
     }
     const tail = clause.slice(start);
-    if (tail.length) out.push(tail);
+    if (tail.length) explicitSplit.push(tail);
   }
-  return out.filter(c => c.length > 0);
+  const allText = tokens.map(t => t.word).join(" ");
+  return explicitSplit.flatMap(chunk => splitContinuousSubclauses(chunk, allText)).filter(c => c.length > 0);
 }
 
 function findItemName(tokens, nums) {
@@ -227,7 +310,7 @@ function hasPriceMarker(tokens, num) {
   const next = tokens[num.end];
   const afterNext = tokens[num.end + 1];
   if (next?.kind === "currency" || prev?.kind === "currency") return true;
-  if (next && ["वाले", "वाली", "वाला", "की", "का", "के", "at", "for", "per", "each", "apiece", "@"].includes(next.word)) return true;
+  if (next && ["वाले", "वाली", "वाला", "की", "का", "के", "में", "मे", "mein", "me", "at", "for", "per", "each", "apiece", "@"].includes(next.word)) return true;
   if (prev && ["at", "for", "@", "Rs", "rs"].includes(prev.word)) return true;
   if (next?.word === "rupees" || afterNext?.word === "के" || afterNext?.word === "की") return true;
   return false;
@@ -266,8 +349,10 @@ function parseClauseOps(tokens, activeCart, textAll) {
 
   const itemName = findItemName(tokens, nums);
 
-  // Payment / cash handed over
-  if (PAY_RE.test(clauseText) && nums.length === 1 && !itemName && !/\b(?:nahi|not|no)\b|नहीं/iu.test(clauseText)) {
+  // Payment / cash handed over (never swallow explicit discount/subtraction or addition clauses)
+  if (PAY_RE.test(clauseText) && nums.length === 1 && !itemName &&
+      !SUB_RE.test(clauseText) && !ADD_RE.test(clauseText) && !SHARE_RE.test(clauseText) &&
+      !/\b(?:nahi|not|no)\b|नहीं/iu.test(clauseText)) {
     return [{ op: "pay", a: nums[0].amount }];
   }
 
@@ -281,6 +366,13 @@ function parseClauseOps(tokens, activeCart, textAll) {
       const scope = EACH_SCOPE_RE.test(clauseText) && !TOTAL_SCOPE_RE.test(clauseText) ? "each" : "total";
       return [{ op: "add", a: nums[0].amount, scope }];
     }
+  }
+
+  // Follow-up count on active cart item ("हर समोसा 15 का और ऐसे 4 समोसे लिए" -> recount 4)
+  if (itemName && nums.length === 1 && !hasPriceMarker(tokens, nums[0]) && !tokens.some(t => t.kind === "currency") &&
+      activeCart.some(it => normItem(it.name) === itemName) &&
+      /\b(?:aisi|aise)\b|ऐस[ाेी]|लिए|लिया|खरीद|bought|took/iu.test(clauseText) && !ADD_RE.test(clauseText)) {
+    return [{ op: "recount", name: itemName, a: nums[0].amount }];
   }
 
   // Shopping item extraction (needs a real non-lesson item noun or existing cart context)
@@ -320,8 +412,8 @@ function parseClauseOps(tokens, activeCart, textAll) {
     }
   }
 
-  // Fallback for "har <item> <price> aur aisi <count>" handled across adjacent clauses cleanly
-  if (!itemName && nums.length === 1 && activeCart.length && /\b(?:each|total)\b|लिए|लिया|खरीद/iu.test(clauseText)) {
+  // Fallback for "har <item> <price> aur aisi <count>" without repeating item name
+  if (!itemName && nums.length === 1 && activeCart.length && /\b(?:each|total|aisi|aise)\b|ऐस[ाेी]|लिए|लिया|खरीद/iu.test(clauseText)) {
     return [{ op: "recount", name: activeCart.at(-1).name, a: nums[0].amount }];
   }
   return [];

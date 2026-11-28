@@ -112,6 +112,23 @@ class VoiceTests(unittest.TestCase):
             {},
         )
         self.assertTrue({4, 15, 2, 10, 100}.issubset(spoken))
+        spoken2, _ = intent._allowed_numbers(
+            "मैंने दो समोसे ₹15 के लिए दो चाय ₹10 की ली और उसके लिए मैं ₹100 दिए",
+            [2, 15, 2, 10],
+            {},
+        )
+        self.assertTrue({2, 15, 10, 100}.issubset(spoken2))
+
+    def test_sanitize_ops_drops_pronoun_item_names(self):
+        import intent
+        cleaned = intent._sanitize_ops(
+            [{"op": "item", "name": "उसके", "a": 1, "b": 100}, {"op": "pay", "a": 100}],
+            {100},
+            set(),
+            context={},
+            utterance="उसके लिए मैं ₹100 दिए",
+        )
+        self.assertEqual(cleaned, [{"op": "pay", "a": 100}])
 
     def test_tts_normalizes_currency_and_hinglish_cleanly(self):
         import importlib.util

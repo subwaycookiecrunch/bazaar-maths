@@ -33,7 +33,7 @@ SYSTEM_PROMPT = """You are a friendly, smart Indian maths & bazaar assistant und
 Output ONE compact single-line JSON object.
 Rules:
 1. NEVER compute totals or answers yourself in ops—only copy numbers the user spoke (or existing context values).
-2. Ignore conversational filler ("haan yaar", "sun", "dekho", "matlab", "achha", "ek kaam kar", "pakad ke chal") and extract the speaker's real intent cleanly.
+2. Ignore conversational filler ("haan yaar", "sun", "dekho", "matlab", "achha", "ek kaam kar", "pakad ke chal") and extract the speaker's real intent cleanly. Pronouns like "uske liye" / "iske liye" / "उसके लिए" refer to the bill—never output them as an item "name".
 3. Kinds:
    - "steps": math steps, shopping items, adding/removing items, discounts, cash paid, sharing, rounding, corrections.
    - "problem": speaker creates a brand-new problem ("naya sawal...", "new question...").
@@ -116,6 +116,11 @@ PRINTED_PRICE_CUE = re.compile(
     r"\b(?:same\s+price|same\s+rate|wahi\s+daam|printed|tagged)\b|वही\s*दाम|उसी\s*भाव|छप[ाे]",
     re.IGNORECASE,
 )
+PRONOUN_ITEMS = {
+    "उसके", "उसका", "उसकी", "उसको", "उससे", "उसने", "उसे", "उनके", "उनका", "उनकी", "उनको",
+    "इसके", "इसका", "इसकी", "इसको", "इससे", "इसने", "इसे", "इनके", "इनका", "इनकी",
+    "uske", "uska", "uski", "usko", "iske", "iska", "iski", "isko", "it", "that", "this", "them", "bill", "total",
+}
 
 
 def _is_number(value):
@@ -217,7 +222,7 @@ def candidates(values, context, roles):
 
 def _allowed_numbers(utterance, values, context):
     spoken = {_clean_num(v) for v in values if _clean_num(v) is not None}
-    for match in re.findall(r"\b\d+(?:\.\d{1,2})?\b", utterance):
+    for match in re.findall(r"(?<!\d)\d+(?:\.\d{1,2})?(?!\d)", utterance):
         num = _clean_num(float(match))
         if num is not None:
             spoken.add(num)
@@ -277,6 +282,8 @@ def _sanitize_ops(ops, spoken, ctx, context=None, utterance=""):
             if name or cart_names:
                 clean.append({"op": "add_count", "name": name, "a": count})
         elif op == "item":
+            if name.casefold() in PRONOUN_ITEMS:
+                continue
             price_allowed = b is not None and b > 0 and (b in spoken or b in cart_prices or (same_price and b in ctx))
             if not price_allowed:
                 continue

@@ -326,6 +326,19 @@ function matchCartItem(items, name) {
   });
 }
 
+function isFreshFullOrder(existingItems, existingAdj, actions, quote, kind) {
+  if (kind === "problem" || !existingItems.length || !Array.isArray(actions)) return false;
+  const incomingItems = actions.filter(act => act?.op === "item");
+  if (!incomingItems.length) return false;
+  const text = quote || "";
+  const additive = /(?:^\s*(?:और|aur|and)\b|\b(?:also|more|extra|another|add|added|along|plus|bhi|jod|daal)\b|भी|साथ\s*में|अलावा|और\s+(?:भी|डाल|जोड़|दे|लो|ले)|एक\s+काम\s+कर|उसमें|इसमें|usme|isme)/iu.test(text);
+  if (additive) return false;
+  if (incomingItems.length >= 2) return true;
+  const hasSettlement = actions.some(act => ["pay", "share", "pct_off", "pct_add"].includes(act?.op));
+  const narrative = /^\s*(?:आज\s+)?(?:मैंने|हमने|भाई|यार|अरे|सुनो?|देखो?|maine|humne|i\s+(?:bought|got|took|ordered|purchased)|we\s+(?:bought|got|took|ordered))/iu.test(text);
+  return narrative && (hasSettlement || existingAdj.length > 0);
+}
+
 export function applyActions(state, problem, actions, quote, reply = "", kind = "steps") {
   const active = effectiveProblem(state, problem);
   if (active.challenge) return state;
@@ -341,7 +354,11 @@ export function applyActions(state, problem, actions, quote, reply = "", kind = 
   }
   if (!Array.isArray(actions) || !actions.length) return null;
 
-  let current = kind === "problem" ? { ...initialState(), customProblem: state.customProblem } : { ...state, coach: null, prompt: null };
+  const existingCart = state.strategy?.type === "cart" ? state.strategy.items : [];
+  const freshOrder = isFreshFullOrder(existingCart, state.adjustments, actions, quote, kind);
+  let current = (kind === "problem" || freshOrder)
+    ? { ...initialState(), customProblem: kind === "problem" ? state.customProblem : null }
+    : { ...state, coach: null, prompt: null };
   let appliedAny = false;
 
   for (const action of actions) {
@@ -421,7 +438,11 @@ export function applyActions(state, problem, actions, quote, reply = "", kind = 
       const entry = { name: name || "item", count: a, price: b, scope: itemScope === "unsure" ? "each" : itemScope, quote };
       let nextItems;
       if (existingItems.length && idx >= 0 && kind !== "problem") {
-        nextItems = existingItems.map((it, i) => i === idx ? { ...entry, revision: quote, changed: true } : it);
+        const prevQuote = existingItems[idx].quote;
+        const revised = Boolean(prevQuote && quote && prevQuote !== quote);
+        nextItems = existingItems.map((it, i) => i === idx
+          ? { ...entry, quote: revised ? prevQuote : quote, ...(revised ? { revision: quote } : {}), changed: true }
+          : it);
       } else {
         nextItems = [...existingItems, entry];
       }
@@ -540,7 +561,9 @@ export function applyActions(state, problem, actions, quote, reply = "", kind = 
         appliedAny = true;
         continue;
       }
-      current = withAdjustment(current, curProblem, { kind: "pay", amount: a, quote });
+      const prevPayIdx = current.adjustments.findIndex(e => e.kind === "pay");
+      const targetIdx = prevPayIdx >= 0 ? prevPayIdx : current.adjustments.length;
+      current = withAdjustment(current, curProblem, { kind: "pay", amount: a, quote }, targetIdx);
       appliedAny = true;
       continue;
     }
@@ -551,7 +574,9 @@ export function applyActions(state, problem, actions, quote, reply = "", kind = 
         appliedAny = true;
         continue;
       }
-      current = withAdjustment(current, curProblem, { kind: "share", amount: a, quote });
+      const prevShareIdx = current.adjustments.findIndex(e => e.kind === "share");
+      const targetIdx = prevShareIdx >= 0 ? prevShareIdx : current.adjustments.length;
+      current = withAdjustment(current, curProblem, { kind: "share", amount: a, quote }, targetIdx);
       appliedAny = true;
       continue;
     }

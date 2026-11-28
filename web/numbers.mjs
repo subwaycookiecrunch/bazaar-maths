@@ -33,7 +33,7 @@ for (const [value, aliases] of [
   [3, "tin"], [4, "char"], [5, "पांच पाच पाचं पांचों पाचों panch paanch paach"], [6, "छः छ: छे छ chhah che chh cheh chhah"],
   [8, "ath"], [11, "ग्यारा gyara"], [12, "बारा baara bara"], [13, "तेरा tera"], [14, "चौदा chauda"],
   [15, "पन्द्रह पंद्रा पन्द्रा पद्रह pandra"], [16, "सोला sola"], [17, "सतरा satra"], [18, "अठारा athara"],
-  [20, "bees"], [30, "tees"], [33, "तैतीस तेतीस taintees"], [34, "चौतिस चोतीस chautis"],
+  [20, "बिस bees"], [30, "tees"], [33, "तैतीस तेतीस taintees"], [34, "चौतिस चोतीस chautis"],
   [35, "पैतीस पेतीस paintees paitis"], [37, "सैतीस सेतीस saintees"], [40, "chalis"],
   [43, "तैतालीस तेतालीस taintalis"], [45, "पैतालीस पेतालीस paintalis"], [47, "सैतालीस सेतालीस saintalis"],
   [49, "उनन्चास unchas"], [50, "pachas"],

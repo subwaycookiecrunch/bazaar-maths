@@ -10,6 +10,7 @@ const foreignItems = /\b(?:samosa|chai|tea|coffee|mango|aam|apple|seb|banana|kel
 
 const eachCue = /\b(?:each|every|per|apiece|har|harek|prati|pratyek)\b|हर|हरेक|प्रत्येक|प्रति/iu;
 const totalCue = /\b(?:total|altogether|combined|all\s+together|kul|milakar|milake|sabka|saari|sari|sab)\b|कुल|मिलाकर|मिलाके|सबका|सारी|सभी/iu;
+const pronounItemRe = /^(?:उसके|उसका|उसकी|उसको|उससे|उसने|उसे|उनके|उनका|उनकी|उनको|इसके|इसका|इसकी|इसको|इससे|इसने|इसे|इनके|इनका|इनकी|uske|uska|uski|usko|iske|iska|iski|isko|it|that|this|them|bill|total|paisa|paise)$/iu;
 
 function isCompleteFastParse(before, fast) {
   if (fast === before || fast.prompt) return false;
@@ -125,6 +126,7 @@ function groundedActions(actions, values, before, problem, text) {
       continue;
     }
     if (op === "item") {
+      if (typeof act.name === "string" && pronounItemRe.test(act.name.trim())) continue;
       const cartPrices = new Set(before.strategy?.type === "cart" ? before.strategy.items.map(it => it.price) : []);
       const samePriceCue = /\b(?:same\s+price|same\s+rate|wahi\s+daam|printed)\b|वही\s*दाम|उसी\s*भाव|छप[ाे]/iu.test(text);
       const okPrice = typeof b === "number" && (spoken.has(b) || cartPrices.has(b) || (samePriceCue && ctx.has(b)));
@@ -286,6 +288,10 @@ async function interpretPart(before, problem, text, signal, options = {}) {
         const finalReply = formatConversationalReply(fast, problem, "", options.uiLang || "hi");
         return finalReply ? { ...fast, coach: { text: finalReply } } : fast;
       }
+      if (!reply && !questionHint.test(text)) {
+        const rescued = offlineCommerce();
+        if (rescued) return rescued;
+      }
       return reply
         ? { ...before, prompt: null, coach: { text: reply } }
         : clarify(before);
@@ -310,7 +316,11 @@ export async function interpretTurn(before, problem, transcript, signal, options
   if (problem.challenge || typeof transcript !== "string" || !transcript.trim()) {
     return applyTurn(before, problem, transcript);
   }
-  if (problem.free || richCues.test(transcript) || foreignItems.test(transcript)) {
+  const tokens = tokenize(transcript);
+  const nonLessonMultiNum = !problem.free && before.strategy?.type !== "cart" &&
+    !lessonItemsRe.test(transcript) && quantities(tokens).length >= 2 &&
+    tokens.some(t => /[\p{L}]/u.test(t.word));
+  if (problem.free || richCues.test(transcript) || foreignItems.test(transcript) || nonLessonMultiNum) {
     return interpretPart(before, problem, transcript.trim(), signal, options);
   }
   const parts = turnParts(transcript);
