@@ -310,3 +310,41 @@ test("general client-side commerce parser handles arbitrary everyday Hinglish, E
   assert.equal(working(sVeg, p).summary.total, 110);
   assert.equal(working(sVeg, p).summary.short.short, 10);
 });
+
+test("a Hindi payment for the cart stays separate from purchases in one turn or the next", async () => {
+  const studio = PROBLEMS[3];
+  const hosted = { uiLang: "hi", hosted: true };
+  const purchase = "चार समोसे 15 के, दो चाय 10 की ली";
+  const payment = "मैंने उसके लिए सौ रुपये चुकाए";
+  const say = (before, text) => interpretTurn(before, studio, text, undefined, hosted);
+
+  const unpaid = await say(initialState(), purchase);
+  const together = await say(initialState(), `${purchase}, ${payment}`);
+  const separately = await say(unpaid, payment);
+  const bothItems = await say(unpaid, "इन दोनों के लिए मैंने ₹100 दिए");
+  const cashFirst = await say(initialState(), "उसके लिए पहले 100 रुपये चुकाए चार समोसे 15 के और दो चाय 10 की ली");
+  for (const state of [together, separately, bothItems, cashFirst]) {
+    const { cart, summary } = working(state, studio);
+    assert.deepEqual(cart.items.map(({ name, count, price }) => [name, count, price]),
+      [["samosa", 4, 15], ["chai", 2, 10]]);
+    assert.deepEqual(summary.change, { paid: 100, bill: 80, change: 20 });
+    assert.equal(summary.total, 80);
+  }
+
+  const added = working(await say(unpaid, "100 की छतरी भी खरीदी"), studio);
+  assert.equal(added.cart.items.at(-1).name, "छतरी");
+  assert.equal(added.summary.total, 180);
+  assert.equal(added.summary.change, null);
+  const denied = working(await say(unpaid, "उसके लिए ₹100 नहीं दिए"), studio);
+  assert.equal(denied.summary.total, 80);
+  assert.equal(denied.summary.change, null);
+});
+
+test("और before a payment cannot increase the quantity of the only item in the cart", async () => {
+  const studio = PROBLEMS[3];
+  const say = (before, text) => interpretTurn(before, studio, text, undefined, { hosted: true });
+  const purchase = await say(initialState(), "चार समोसे 15 के");
+  const paid = working(await say(purchase, "और उसके लिए मैं ₹100 दिए"), studio);
+  assert.deepEqual(paid.cart.items.map(({ name, count }) => [name, count]), [["samosa", 4]]);
+  assert.deepEqual(paid.summary.change, { paid: 100, bill: 60, change: 40 });
+});

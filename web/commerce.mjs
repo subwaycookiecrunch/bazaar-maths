@@ -7,11 +7,12 @@ const STOP_WORDS = new Set([
   "हां", "हाँ", "हा", "यार", "भाई", "भैया", "भइया", "अंकल", "दोस्त", "सर", "मैडम", "दीदी",
   "अरे", "सुन", "सुनो", "देख", "देखो", "मतलब", "अच्छा", "एकदम", "चलो", "ठीक", "सही", "पक्का",
   "मैं", "मैंने", "हम", "हमने", "तुम", "आप", "उसमें", "उसमे", "इसमें", "इसमे", "यह", "ये", "वो", "वह",
+  "इस", "उस", "इन", "उन", "इन्हीं", "उन्हीं", "दोनों",
   "उसका", "उसकी", "उसके", "उसको", "उससे", "उसने", "उसे", "उसी", "उनका", "उनकी", "उनके", "उनको", "उनसे", "उन्होंने", "उन्हें",
   "इसका", "इसकी", "इसके", "इसको", "इससे", "इसने", "इसे", "इसी", "इनका", "इनकी", "इनके", "इनको", "इनसे", "इन्होंने", "इन्हें",
   "मेरा", "मेरी", "मेरे", "मुझे", "मुझको", "मुझसे", "हमारा", "हमारी", "हमारे", "हमें", "हमको",
   "तुम्हारा", "तुम्हारी", "तुम्हारे", "तुम्हें", "तुमको", "आपका", "आपकी", "आपके", "आपको", "अपना", "अपनी", "अपने", "खुद",
-  "आज", "अभी", "फिर", "अब", "तो", "भी", "ही", "बस", "और", "तथा", "ऐसी", "ऐसे", "ऐसा", "वाला", "वाली", "वाले",
+  "आज", "अभी", "फिर", "अब", "पहले", "तो", "भी", "ही", "बस", "और", "तथा", "ऐसी", "ऐसे", "ऐसा", "वाला", "वाली", "वाले",
   "लेकिन", "मगर", "परन्तु", "क्योंकि", "क्यूंकि", "यानी", "यानि", "वही", "यही", "कोई", "कुछ", "किसी", "कहाँ", "कहा", "कैसे",
   "कितना", "कितने", "कितनी", "कौन", "क्या", "यहाँ", "वहाँ", "बदले", "जगह", "अलावा", "साथ",
   "ली", "लीं", "लिया", "लिए", "लिये", "ले", "लो", "लेना", "लेनी", "लेली", "लेलो", "लेके", "लेकर", "खरीदा", "खरीदी", "खरीदे", "खरीद",
@@ -87,7 +88,7 @@ const ITEM_CANON = new Map([
   ["चावल", "rice"], ["दाल", "dal"], ["आटा", "atta"],
 ]);
 
-const PAY_RE = /(?:\b(?:paid|gave|given|pay|paying|cash|bucks|note|pakda|pakdae|pakdaye|diya|diye|dia)\b|दिए|दिये|दिया|धिये|धिया|पक[ड़ड]ा(?:ए|ये)?|नोट|चुकता)/iu;
+const PAY_WORD = /^(?:paid|gave|given|pay|paying|cash|bucks|note|pakda|pakdae|pakdaye|diya|diye|dia|chukaya|chukaye|chukaaye|दिए|दिये|दिया|धिये|धिया|पकडा(?:ए|ये)?|नोट|चुकता|चुकाया|चुकाए|चुकाये|चुकाई|चुकाईं)$/iu;
 const PCT_ADD_RE = /(?:\b(?:tax|gst|tip|extra|add|added|increase|plus|badha)\b|टैक्स|जीएसटी|जो[ड़ड]|ब[ढ़ढ]ा)/iu;
 const SHARE_RE = /(?:\b(?:share|split|divide|divided|among|people|persons|friends|ways|members|baant|bant|sabko)\b|बाँट|बांट|लोग|लोगों|दोस्तों|सबको|हिस्से)/iu;
 const SUB_RE = /(?:\b(?:subtract|minus|less|deduct|reduce|remove|discount|off|kam|ghata|ghatae|ghataya)\b|घटा|घटाया|घटाए|कम|माइनस|काट|डिस्काउंट|छूट)/iu;
@@ -152,7 +153,7 @@ function hasCompleteClauseBeforeComma(tokens) {
   const txt = tokens.map(t => t.word).join(" ");
   const nums = commerceQuantities(tokens);
   if (tokens.some(t => t.kind === "percent") && nums.length >= 1) return true;
-  if ((PAY_RE.test(txt) || SHARE_RE.test(txt)) && nums.length >= 1) return true;
+  if ((tokens.some(token => PAY_WORD.test(token.word)) || SHARE_RE.test(txt)) && nums.length >= 1) return true;
   const name = findItemName(tokens, nums);
   if (name && nums.length >= 2) return true;
   if (name && nums.length === 1 && hasPriceMarker(tokens, nums[0])) return true;
@@ -185,7 +186,7 @@ function splitContinuousSubclauses(tokens, clauseText) {
     // Never cut right between a prefix currency symbol ("₹", "Rs") and its digits.
     if (["₹", "rs", "आरएस", "$"].includes(prev?.word) && nums.some(n => n.start === i)) continue;
     // Keep trailing postpositions, unit currency words, and completed-clause verbs with the left clause.
-    if (TRAILING_CLAUSE_WORDS.has(tok.word) || tok.kind === "percent") continue;
+    if (TRAILING_CLAUSE_WORDS.has(tok.word) || PAY_WORD.test(tok.word) || tok.kind === "percent") continue;
     // Keep auxiliary "दो"/"do" after an action verb ("कर दो", "बाँट दो") attached to the left clause.
     if (["दो", "do"].includes(tok.word) && VERB_BEFORE_DO.has(prev?.word)) continue;
     // Keep unit currency nouns ("रुपये", "rupees") attached to the preceding number.
@@ -206,7 +207,7 @@ function splitContinuousSubclauses(tokens, clauseText) {
 
     if (lOp.op === "item") {
       const rItemName = findItemName(right, rNums);
-      const rIsNonItem = PAY_RE.test(rText) || SHARE_RE.test(rText) || SUB_RE.test(rText) ||
+      const rIsNonItem = right.some(token => PAY_WORD.test(token.word)) || SHARE_RE.test(rText) || SUB_RE.test(rText) ||
         ADD_RE.test(rText) || right.some(t => t.kind === "percent") || rHasHalve;
       if (lNums.length === 1) {
         const rightDiffItem = Boolean(rItemName && rItemName !== lOp.name &&
@@ -243,7 +244,7 @@ function splitCommerceClauses(tokens) {
       const rightTxt = rightSlice.map(x => x.word).join(" ");
       const splitComma = next?.kind === "plus" ||
         (hasCompleteClauseBeforeComma(cur) && (commerceQuantities(rightSlice).length > 0 &&
-          (PAY_RE.test(rightTxt) || SHARE_RE.test(rightTxt) || rightSlice.some(x => x.kind === "percent") || Boolean(findItemName(rightSlice, commerceQuantities(rightSlice))))));
+          (rightSlice.some(token => PAY_WORD.test(token.word)) || SHARE_RE.test(rightTxt) || rightSlice.some(x => x.kind === "percent") || Boolean(findItemName(rightSlice, commerceQuantities(rightSlice))))));
       if (splitComma) {
         if (cur.length) firstBreak.push(cur);
         cur = [];
@@ -276,7 +277,7 @@ function splitCommerceClauses(tokens) {
       const rNums = commerceQuantities(right);
       const rText = right.map(t => t.word).join(" ");
       const rHasAction = rNums.length > 0 && (
-        PAY_RE.test(rText) || SHARE_RE.test(rText) || ADD_RE.test(rText) ||
+        right.some(token => PAY_WORD.test(token.word)) || SHARE_RE.test(rText) || ADD_RE.test(rText) ||
         SUB_RE.test(rText) || right.some(t => t.kind === "percent") || rNums.length >= 1
       ) || /\b(?:half|aadha|adha|double|twice)\b|आधा|आधे|दुगना/iu.test(rText);
       if (lNums.length > 0 && rHasAction) {
@@ -298,7 +299,7 @@ function findItemName(tokens, nums) {
     if (isTokenInsideNumber(i, nums)) continue;
     const t = tokens[i];
     if (!/[\p{L}]/u.test(t.word)) continue;
-    if (STOP_WORDS.has(t.word) || CONTAINERS.has(t.word) || LESSON_WORDS.has(t.word)) continue;
+    if (STOP_WORDS.has(t.word) || CONTAINERS.has(t.word) || LESSON_WORDS.has(t.word) || PAY_WORD.test(t.word)) continue;
     if (["percent", "currency", "every", "all", "subtract", "add", "sum", "multiply", "divide", "no", "result", "correction", "undo", "then", "plus"].includes(t.kind)) continue;
     candidates.push(normItem(t.word));
   }
@@ -321,6 +322,24 @@ function hasCountMarker(tokens, num) {
   if (!next) return false;
   if (CONTAINERS.has(next.word)) return true;
   return /[\p{L}]/u.test(next.word) && !STOP_WORDS.has(next.word) && !["percent", "currency"].includes(next.kind);
+}
+
+function isPayment(tokens, number, itemName, clauseText) {
+  if (!tokens.some(token => PAY_WORD.test(token.word)) ||
+      SUB_RE.test(clauseText) || ADD_RE.test(clauseText) || SHARE_RE.test(clauseText) ||
+      tokens.some(token => token.kind === "percent")) return false;
+  if (!itemName) return true;
+
+  // An item named inside a payment reference still belongs to the existing bill.
+  // A unit price ("100 रुपये की छतरी") has a different word order.
+  const beforeAmount = tokens.slice(0, number.start);
+  const afterAmount = tokens.slice(number.end);
+  const hasCurrency = beforeAmount.at(-1)?.kind === "currency" || afterAmount[0]?.kind === "currency";
+  const hindiReference = beforeAmount.some((token, index) =>
+    ["के", "ke"].includes(token.word) && ["लिए", "लिये", "liye"].includes(beforeAmount[index + 1]?.word));
+  const englishReference = beforeAmount.some(token => token.word === "paid") &&
+    afterAmount.some(token => token.word === "for");
+  return hasCurrency && (hindiReference || englishReference);
 }
 
 function parseClauseOps(tokens, activeCart, textAll) {
@@ -350,10 +369,8 @@ function parseClauseOps(tokens, activeCart, textAll) {
   const itemName = findItemName(tokens, nums);
 
   // Payment / cash handed over (never swallow explicit discount/subtraction or addition clauses)
-  if (PAY_RE.test(clauseText) && nums.length === 1 && !itemName &&
-      !SUB_RE.test(clauseText) && !ADD_RE.test(clauseText) && !SHARE_RE.test(clauseText) &&
-      !/\b(?:nahi|not|no)\b|नहीं/iu.test(clauseText)) {
-    return [{ op: "pay", a: nums[0].amount }];
+  if (nums.length === 1 && isPayment(tokens, nums[0], itemName, clauseText)) {
+    return tokens.some(token => token.kind === "no") ? [] : [{ op: "pay", a: nums[0].amount }];
   }
 
   // Standalone add/sub adjustment without item noun
@@ -448,7 +465,8 @@ export function parseConversationalMath(before, problem, transcript, uiLang = "h
       }
     }
 
-    if (targetItem && nums.length === 1 && /\b(?:more|aur|extra|add|jod|daal)\b|और|जोड़|डाल|एड|ऐड/iu.test(text) &&
+    const payment = nums.length === 1 && isPayment(tokens, nums[0], findItemName(tokens, nums), text);
+    if (targetItem && nums.length === 1 && !payment && /\b(?:more|aur|extra|add|jod|daal)\b|और|जोड़|डाल|एड|ऐड/iu.test(text) &&
         !/\b(?:nahi|instead|not)\b|नहीं/iu.test(text)) {
       const next = applyActions(before, problem, [{ op: "add_count", name: targetItem.name, a: nums[0].amount }], text, "", "steps");
       if (next) {
@@ -494,7 +512,10 @@ export function parseConversationalMath(before, problem, transcript, uiLang = "h
     return null;
   }
 
-  const next = applyActions(before, problem, ops, text, "", "steps");
+  // A speaker can state the cash first and describe what they bought afterward.
+  // The receipt needs its items before it can calculate any change.
+  const actions = hasRealItem ? [...ops.filter(op => op.op !== "pay"), ...ops.filter(op => op.op === "pay")] : ops;
+  const next = applyActions(before, problem, actions, text, "", "steps");
   if (!next) return null;
   const finalReply = formatConversationalReply(next, problem, "", uiLang);
   const enriched = finalReply && !next.prompt ? { ...next, coach: { text: finalReply } } : next;
