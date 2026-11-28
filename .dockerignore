@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!server.py
+!intent.py
+!web/
+!web/**
+!scripts/
+scripts/*
+!scripts/fetch_model.py

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2e7">
+  <meta name="description" content="बोलकर अपना हिसाब समझाओ और उसे कॉपी पर बनते देखो।">
+  <title>Bazaar Maths</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand-group">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><i></i></span>
+          <span lang="en">Bazaar Maths</span>
+        </div>
+        <div id="engine-status" class="engine-status" data-state="warming" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="engine-status-text">मॉडल तैयार हो रहे हैं…</span>
+        </div>
+      </div>
+      <div class="masthead-controls">
+        <nav class="lesson-nav" aria-label="सवाल चुनो">
+          <button data-problem="0" aria-current="true">कॉपियाँ <span>₹98</span></button>
+          <button data-problem="1">पेंसिलें <span>₹49</span></button>
+          <button data-problem="2">कागज़ पर</button>
+          <button data-problem="3" class="studio-tab">✦ अपना सवाल</button>
+        </nav>
+        <button type="button" id="ui-lang" class="ui-lang" aria-label="Switch interface language">EN</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="question" aria-labelledby="title">
+      <div>
+        <h1 id="title">तीन कॉपियों का हिसाब</h1>
+        <p id="question">एक कॉपी ₹98 की है। ऐसी तीन कॉपियों का दाम कैसे निकालोगे?</p>
+      </div>
+      <div class="question-actions">
+        <button type="button" id="hint-btn" class="hint-btn">
+          <span aria-hidden="true">💡</span><span id="hint-label">मदद</span>
+        </button>
+        <button type="button" id="replay" class="replay" aria-label="सवाल फिर सुनो">
+          <span class="speaker" aria-hidden="true"></span><span id="replay-label">फिर सुनो</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="workspace" aria-labelledby="workspace-title">
+        <div class="desk" id="desk" role="group" aria-labelledby="printed-prices">
+          <div class="desk-label" id="printed-prices"><span class="tag-symbol" aria-hidden="true"></span> <span id="desk-label-text">सवाल के छपे हुए दाम</span></div>
+          <div id="objects" class="objects"></div>
+        </div>
+        <div class="paper">
+          <div class="paper-head">
+            <h2 id="workspace-title">तुम्हारा हिसाब</h2>
+            <div class="paper-actions">
+              <button type="button" id="undo" class="reset" disabled><span aria-hidden="true">↩</span> <span id="undo-label">पिछला हटाओ</span></button>
+              <button type="button" id="reset" class="reset"><span aria-hidden="true">↻</span> <span id="reset-label">फिर से</span></button>
+            </div>
+          </div>
+          <div id="summary-strip" class="summary-strip" hidden></div>
+          <div id="studio-starters" class="studio-starters" hidden>
+            <p class="starters-title" id="starters-title">बोलकर देखो या एक उदाहरण चुनो:</p>
+            <div id="starter-chips" class="starter-chips"></div>
+          </div>
+          <div id="work" class="work" aria-live="polite" aria-atomic="true"></div>
+        </div>
+      </section>
+
+      <aside class="voice" id="voice" aria-labelledby="voice-title">
+        <h2 id="voice-title">बोलकर बताओ</h2>
+        <div class="voice-core">
+          <button type="button" id="mic" class="mic" aria-label="बोलना शुरू करो" aria-pressed="false">
+            <span class="mic-symbol" aria-hidden="true"></span>
+          </button>
+          <div id="phase-label" class="phase-label">दबाकर बोलें</div>
+          <p id="phase-help" class="phase-help" role="status"><kbd>Space</kbd> या माइक दबाए रखें — छोड़ते ही भेजेगा।</p>
+          <div id="voice-bars" class="voice-bars" hidden aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div id="level-meter" class="level-meter" hidden aria-hidden="true">
+            <div id="level-fill" class="level-fill"></div>
+          </div>
+          <span id="recording-time" class="recording-time" aria-hidden="true" hidden></span>
+          <button type="button" id="cancel-turn" class="turn-cancel" hidden>इस बार छोड़ो</button>
+          <div class="live-chat-wrap">
+            <button type="button" id="live-chat-btn" class="live-chat-btn" aria-pressed="false">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="live-chat-label">लगातार बातचीत मोड (Live Chat)</span>
+            </button>
+          </div>
+          <div class="voice-toggles">
+            <label class="toggle-chip">
+              <input type="checkbox" id="auto-stop" checked>
+              <span id="auto-stop-label">रुकने पर ऑटो-स्टॉप</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="voice-replies" checked>
+              <span id="voice-replies-label">आवाज़ में जवाब</span>
+            </label>
+          </div>
+        </div>
+        <div class="coach-box" id="coach" hidden>
+          <div class="coach-head">
+            <span class="coach-tag" id="coach-tag">💬 साथी</span>
+            <button type="button" id="replay-coach" class="icon-button small-icon" aria-label="जवाब सुनो">
+              <span class="speaker" aria-hidden="true"></span>
+            </button>
+          </div>
+          <p id="coach-text" role="status"></p>
+        </div>
+        <div class="feedback" id="feedback" hidden>
+          <span class="feedback-line" id="feedback-text" role="status"></span>
+          <button type="button" id="replay-followup" class="icon-button" aria-label="यह सवाल फिर सुनो">
+            <span class="speaker" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div id="heard" class="heard" hidden>
+          <div class="heard-label" id="heard-label">अभी सुना</div>
+          <p id="transcript"></p>
+          <span id="input-source" class="input-source" lang="en" hidden>Sample audio · synthetic</span>
+        </div>
+        <details class="text-entry" id="text-entry">
+          <summary id="text-entry-label">लिखकर बताओ</summary>
+          <form id="text-turn">
+            <label for="written-turn" id="written-label">अपना तरीका</label>
+            <textarea id="written-turn" dir="auto" rows="2" maxlength="500" required placeholder="उदाहरण: 4 समोसा 15 के, 2 चाय 10 की, 100 दिए"></textarea>
+            <button type="submit" id="apply-text" class="sample-play">हिसाब दिखाओ</button>
+            <button type="submit" id="append-text" class="sample-play" hidden>नया कदम जोड़ो</button>
+          </form>
+        </details>
+        <details class="sample" id="sample">
+          <summary id="sample-summary" lang="en">Try a sample recording</summary>
+          <label for="sample-picker" class="sample-label" id="sample-label">बोलने का नमूना</label>
+          <select id="sample-picker"></select>
+          <button type="button" class="sample-play" id="sample-play">
+            <span aria-hidden="true">▶</span> <span id="sample-play-label">नमूना चलाओ</span>
+          </button>
+          <p class="sample-credit" id="sample-credit">स्थानीय रूप से बनाई गई आवाज़ (Kokoro)।</p>
+        </details>
+        <label class="language" for="language">
+          <span id="speech-lang-label">बोलने की भाषा</span>
+          <select id="language">
+            <option value="auto">Auto (Hi / En)</option>
+            <option value="hi">हिन्दी / Hinglish</option>
+            <option value="en" lang="en">English</option>
+          </select>
+        </label>
+        <label class="language" for="reply-voice">
+          <span id="reply-voice-label">जवाब की आवाज़</span>
+          <select id="reply-voice">
+            <option value="female">दीया · स्वाभाविक</option>
+            <option value="male">आरव · शांत</option>
+          </select>
+        </label>
+      </aside>
+
+      <aside class="paper-prompt" id="paper-prompt" hidden>
+        <h2 id="paper-prompt-title">कागज़ और पेंसिल लो</h2>
+        <p id="paper-prompt-body">पहले हिसाब लगाओ। फिर अपना तरीका किसी को समझाओ।</p>
+        <button type="button" id="open-studio-from-paper" class="sample-play paper-studio-btn">✦ अपना सवाल खोलें</button>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
