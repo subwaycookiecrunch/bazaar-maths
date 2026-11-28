@@ -1131,6 +1131,7 @@ async function submitTurn(request, { sample = false, before = state, written = f
       next = await interpretTurn(before, activeProblem, transcript, controller.signal, {
         uiLang,
         dialogue: dialogueHistory,
+        hosted: hostedMode,
       });
     } catch (error) {
       if (controller.signal.aborted) throw error;
@@ -1290,14 +1291,24 @@ async function capture() {
     };
     rec.onerror = event => {
       if (finalized) return;
+      if (event.error === "no-speech" || event.error === "aborted") {
+        // Let onend deliver whatever transcript was captured (or clean "no speech" notice).
+        return;
+      }
       finalized = true;
       releaseRecording(session, false);
       if (current === generation) {
         holdGesture = null;
         $("voice").dataset.hold = "false";
         setPhase("ready");
-        if (event.error === "not-allowed") {
+        if (event.error === "not-allowed" || event.error === "audio-capture") {
           notice = uiLang === "en" ? "Allow microphone permission in browser settings, or type below." : "माइक की अनुमति दो या नीचे टाइप करो।";
+          renderFeedback();
+        } else if (event.error === "network" || event.error === "service-not-allowed") {
+          $("text-entry").open = true;
+          notice = uiLang === "en"
+            ? "Browser speech service unavailable here — type below, play a sample, or run Docker for local Whisper."
+            : "ब्राउज़र की आवाज़ सेवा इस ब्राउज़र/नेटवर्क पर बंद है — नीचे टाइप करो, नमूना चलाओ, या Docker चलाओ।";
           renderFeedback();
         }
       }
@@ -1393,7 +1404,7 @@ async function capture() {
       const language = $("language").value;
       void submitTurn(signal => recognize(blob, language, signal));
     }, { once: true });
-    recorder.start();
+    recorder.start(250);
     const started = performance.now();
     $("recording-time").textContent = "0 / 30s";
     session.clock = setInterval(() => {
@@ -1518,19 +1529,22 @@ async function trySample() {
 }
 
 document.querySelectorAll("[data-problem]").forEach(button => {
-  button.addEventListener("click", () => {
+  button.addEventListener("click", event => {
+    if (event.detail) button.blur();
     const index = Number(button.dataset.problem);
     if (PROBLEMS[index] !== problem) setProblem(index, true);
   });
 });
 
-$("ui-lang").addEventListener("click", () => {
+$("ui-lang").addEventListener("click", event => {
+  if (event.detail) $("ui-lang").blur();
   uiLang = uiLang === "hi" ? "en" : "hi";
   setPhase(phase);
   render();
 });
 
-$("live-chat-btn").addEventListener("click", () => {
+$("live-chat-btn").addEventListener("click", event => {
+  if (event.detail) $("live-chat-btn").blur();
   if (problem.challenge) return;
   if (liveChat) {
     cancelTurn();
@@ -1545,7 +1559,8 @@ $("live-chat-btn").addEventListener("click", () => {
   if (phase === "ready") void capture();
 });
 
-$("hint-btn").addEventListener("click", () => {
+$("hint-btn").addEventListener("click", event => {
+  if (event.detail) $("hint-btn").blur();
   if (phase !== "ready" || problem.challenge) return;
   const hintAsk = uiLang === "en"
     ? "Give me a short hint for how to solve this step by step."
@@ -1558,7 +1573,8 @@ $("hint-btn").addEventListener("click", () => {
   void submitTurn(() => hintAsk, { written: true });
 });
 
-$("open-studio-from-paper").addEventListener("click", () => {
+$("open-studio-from-paper").addEventListener("click", event => {
+  if (event.detail) $("open-studio-from-paper").blur();
   const studioIndex = PROBLEMS.findIndex(p => p.free);
   if (studioIndex >= 0) setProblem(studioIndex, false);
 });
@@ -1609,7 +1625,8 @@ $("text-turn").addEventListener("submit", event => {
   void submitTurn(() => text, { before, written: true });
 });
 
-$("undo").addEventListener("click", () => {
+$("undo").addEventListener("click", event => {
+  if (event.detail) $("undo").blur();
   if (phase !== "ready" || !undoStack.length) return;
   promptAudio.pause();
   stopSpeaking();
@@ -1623,7 +1640,10 @@ $("sample-play").addEventListener("click", trySample);
 $("replay").addEventListener("click", () => playPrompt(problem.free ? null : problem.id, $("question").textContent));
 $("replay-followup").addEventListener("click", () => playPrompt(state.prompt?.audio, state.prompt?.text));
 $("replay-coach").addEventListener("click", () => speakText(state.coach?.text));
-$("reset").addEventListener("click", () => setProblem(PROBLEMS.indexOf(problem)));
+$("reset").addEventListener("click", event => {
+  if (event.detail) $("reset").blur();
+  setProblem(PROBLEMS.indexOf(problem));
+});
 
 window.addEventListener("keydown", event => {
   if (event.code === "Escape" && (liveChat || holdGesture || phase !== "ready")) {

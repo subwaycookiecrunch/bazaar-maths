@@ -104,6 +104,15 @@ class VoiceTests(unittest.TestCase):
         )
         self.assertEqual(cleaned, [])
 
+    def test_allowed_numbers_splits_fused_whisper_hindi_tokens(self):
+        import intent
+        spoken, _ = intent._allowed_numbers(
+            "हाँ, यार, चार, समोसा, पंद्रह के, और दो, चाई, दसकी, लेली, सौधिये.",
+            [4, 15, 2],
+            {},
+        )
+        self.assertTrue({4, 15, 2, 10, 100}.issubset(spoken))
+
     def test_tts_normalizes_currency_and_hinglish_cleanly(self):
         import importlib.util
         import sys

@@ -1,10 +1,12 @@
 import { applyActions, applyMeaning, applyTurn, currentTotal, formatConversationalReply, initialState, turnParts, working } from "./lesson.mjs";
+import { parseConversationalMath } from "./commerce.mjs";
 import { quantities, tokenize } from "./numbers.mjs";
 
 const explicitMath = new Set(["round", "put", "add", "sum", "subtract", "split", "multiply", "divide", "said", "correction", "+", "-", "×"]);
-const richCues = /\?|hint|help|explain|understand|undo|reset|new question|percent|%|change|paid|share|split among|average|madad|samjhao|batao|sahi hai|yaar|bhai|sun|suno|dekho|pakad|pakda|maan le|maan lo|ek kaam|hata|remove|jod de|daal de|aadha|half|double|dugna|bachega|bachenge|milenge|wapas|kitna|kitne|kaise|hello|hey|namaste|thanks|thank you|abhi tak|मदद|हिंट|समझा|कैसे|बताओ|अंडू|नया सवाल|प्रतिशत|परसेंट|वापस|बच[ेा]|बचेगा|बचेंगे|मिलेंगे|बाँट|बांट|सही है|यार|भाई|सुनो|देखो|पकड़|हटा|आधा|दुगना|कितना|कितने|हेलो|नमस्ते|थैंक्स|गलत हो गया/iu;
+const richCues = /\?|hint|help|explain|understand|undo|reset|new question|percent|%|change|paid|share|split among|average|madad|samjhao|batao|sahi hai|yaar|bhai|sun|suno|dekho|pakad|pakda|maan le|maan lo|ek kaam|hata|remove|jod de|daal de|aadha|half|double|dugna|bachega|bachenge|milenge|wapas|kitna|kitne|kaise|hello|hey|namaste|thanks|thank you|abhi tak|मदद|हिंट|समझा|कैसे|बताओ|अंडू|नया सवाल|प्रतिशत|परसेंट|वापस|बच[ेा]|बचेगा|बचेंगे|मिलेंगे|बाँट|बांट|सही है|यार|भाई|सुनो|देखो|पकड़|हटा|आधा|दुगना|कितना|कितने|हेलो|नमस्ते|थैंक्स|गलत हो गया|(?:\d|सौ|सो|पचास|बीस|दस|हजार|हज़ार|नोट)\s*(?:रुपये|रुपय|रुपए|rs)?\s*(?:दिए|दिये|दिया|धिये|धिया)|सौधिये|पकड़ा|खर्च/iu;
 const questionHint = /\?|hint|help|explain|understand|madad|samjhao|batao|sahi hai|hello|hey|namaste|thanks|thank you|kitna|kitne|abhi tak|मदद|हिंट|समझा|कैसे|बताओ|सही है|कितना|कितने|हेलो|नमस्ते|थैंक्स/iu;
-const foreignItems = /\b(?:samosa|chai|tea|coffee|mango|aam|apple|seb|banana|kela|pen|lassi|milk|doodh|roti|bread|pizza|burger|biscuit|chocolate|toffee|ticket|shirt|toy|kitab|book)\b|समोस|चाय|कॉफी|आम|सेब|केल[ाे]|लस्सी|दूध|किताब|पेन|कलम|टिकट|रोटी|बिस्कुट|चॉकलेट/iu;
+const lessonItemsRe = /\b(?:copy|copies|kopi|notebook|notebooks|pencil|pencils)\b|कॉपी|कॉपियां|कॉपियाँ|कॉपियों|कापी|पेंसिल/iu;
+const foreignItems = /\b(?:samosa|chai|tea|coffee|mango|aam|apple|seb|banana|kela|pen|lassi|milk|doodh|roti|bread|pizza|burger|momo|momos|sandwich|coke|pepsi|chips|cake|pastry|sabzi|sabji|paneer|dal|rice|chawal|atta|biscuit|chocolate|toffee|ticket|shirt|toy|kitab|book|water|bottle|paani|biryani|jalebi|kachori|plate|packet|kilo|dozen|bucks)\b|समोस|चाई|चाय|कॉफी|काफी|आम|सेब|केल[ाे]|लस्सी|दूध|किताब|कलम|टिकट|रोटी|बिस्कुट|चॉकलेट|बर्गर|पिज़्ज़ा|पिज्जा|मोमो|सब्ज[ीि]|सब्ज़ी|पनीर|दही|चावल|दाल|आटा|केक|पेस्ट्री|चिप्स|कोक|पेप्सी|बिरयानी|जलेबी|कचौड़|पानी|बोतल|प्लेट|पैकेट|किलो|दर्जन|नोट|शर्ट|पेन/iu;
 
 const eachCue = /\b(?:each|every|per|apiece|har|harek|prati|pratyek)\b|हर|हरेक|प्रत्येक|प्रति/iu;
 const totalCue = /\b(?:total|altogether|combined|all\s+together|kul|milakar|milake|sabka|saari|sari|sab)\b|कुल|मिलाकर|मिलाके|सबका|सारी|सभी/iu;
@@ -19,6 +21,11 @@ function isCompleteFastParse(before, fast) {
 
 function needsMeaning(before, fast, tokens, values, text, problem) {
   if (richCues.test(text) || foreignItems.test(text)) return true;
+  if (!problem.free && before.strategy?.type !== "cart" && !lessonItemsRe.test(text) && values.length >= 2) {
+    // Unknown non-lesson item turns on Lesson 1/2 (e.g. "3 burger 60 ka") should route cleanly rather than hit notebook rules.
+    const nonNumericWords = tokens.filter(t => /[\p{L}]/u.test(t.word) && !["हर", "एक", "की", "का", "के", "रुपये", "रुपय"].includes(t.word));
+    if (nonNumericWords.length) return true;
+  }
   if (problem.free) {
     if (["cart", "group"].includes(before.strategy?.type)) return true;
     return !isCompleteFastParse(before, fast);
@@ -224,9 +231,15 @@ async function interpretPart(before, problem, text, signal, options = {}) {
     return fast;
   }
   const fastComplete = isCompleteFastParse(before, fast);
+  const offlineCommerce = () => (
+    !before.prompt?.code && (problem.free || !lessonItemsRe.test(text) || before.strategy?.type === "cart")
+      ? parseConversationalMath(before, problem, text, options.uiLang || "hi")
+      : null
+  );
   const fallback = fastComplete ||
     fast.strategy === before.strategy && fast.adjustments === before.adjustments ||
     ["basketScope", "basketPrice", "basketCount"].includes(fast.prompt?.code) ? fast : clarify(before);
+  if (options.hosted) return offlineCommerce() ?? fallback;
   const context = buildContext(before, problem, options);
   try {
     const response = await fetch("/api/interpret", {
@@ -234,7 +247,7 @@ async function interpretPart(before, problem, text, signal, options = {}) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ utterance: text, values, roles, context }),
     });
-    if (!response.ok) return fallback;
+    if (!response.ok) return offlineCommerce() ?? fallback;
     const data = await response.json();
     const { steps, actions, kind, reply } = data;
 
@@ -289,7 +302,7 @@ async function interpretPart(before, problem, text, signal, options = {}) {
     return applyMeaning(before, problem, operation, args, text) ?? fallback;
   } catch (error) {
     if (signal?.aborted) throw error;
-    return fallback;
+    return offlineCommerce() ?? fallback;
   }
 }
 

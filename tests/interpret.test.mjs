@@ -250,3 +250,33 @@ test("per-unit price before item count never collapses to 1 item or total-scope 
   const chained = await interpretTurn(base740, p, "हाँ यार मैंने उसमें 50 रुपय का discount लेके 40 रुपय और add किये.");
   assert.equal(currentTotal(chained, p), 730);
 });
+
+test("general client-side commerce parser handles arbitrary everyday Hinglish, English, and Whisper ASR output when backend is unavailable", async t => {
+  const studio = PROBLEMS[3];
+  t.mock.method(globalThis, "fetch", () => { throw Error("should not call fetch in hosted mode"); });
+
+  // Garbled Whisper spacing/commas + fused number words ("दसकी", "सौधिये")
+  const s1 = await interpretTurn(initialState(), studio, "हाँ, यार, चार, समोसा, पंद्रह के, और दो, चाई, दसकी, लेली, सौधिये.", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(working(s1, studio).summary.total, 80);
+  assert.equal(working(s1, studio).summary.change.change, 20);
+
+  // Starting from Lesson 1 with everyday items should auto-switch cleanly into Studio cart
+  const sLesson = await interpretTurn(initialState(), p, "आज मैंने 120 की सब्जी और 80 का दूध लिया और 500 का नोट दिया", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(sLesson._switchToStudio, true);
+  assert.equal(working(sLesson, p).summary.total, 200);
+  assert.equal(working(sLesson, p).summary.change.change, 300);
+
+  // Pure casual English & diverse items + containers
+  const sBurger = await interpretTurn(initialState(), studio, "I got 3 burgers for 60 each and 2 coffees at 45, gave 300 bucks", undefined, { uiLang: "en", hosted: true });
+  assert.equal(working(sBurger, studio).summary.total, 270);
+  assert.equal(working(sBurger, studio).summary.change.change, 30);
+
+  // Cart follow-ups with trailing Hindi verb "दो" and idiomatic "एक काम कर"
+  const sAdd = await interpretTurn(s1, studio, "एक काम कर 2 समोसा और जोड़ दे", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(working(sAdd, studio).summary.total, 110);
+  const sRem = await interpretTurn(sAdd, studio, "चाय हटा दो", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(working(sRem, studio).summary.total, 90);
+  const sDiscShare = await interpretTurn(sRem, studio, "10% discount देके 4 लोगों में बाँट दो", undefined, { uiLang: "hi", hosted: true });
+  assert.equal(working(sDiscShare, studio).summary.total, 81);
+  assert.equal(working(sDiscShare, studio).summary.perPerson.each, 20.25);
+});

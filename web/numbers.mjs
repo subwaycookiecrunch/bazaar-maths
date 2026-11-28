@@ -86,17 +86,30 @@ function numberValue(word) {
   return numberWords.get(word) ?? tens.get(word) ?? numberWords.get(stem);
 }
 
+const fusedHindiSuffix = /^([\u0900-\u097F]+?)(की|का|के|वाला|वाली|वाले|दिए|दिये|धिये|दिया|धिया|लिए|लिया|रुपये|रुपए|रुपया|रुपय|में|से)$/u;
+const fusedExclusions = new Set(["नौका", "चारदीवारी", "दोस्ती", "एकता"]);
+
 export function tokenize(transcript) {
   const matches = transcript.matchAll(/(?<![\p{L}\p{M}])(?:r\s*\.?\s*s|आर\s*\.?\s*एस)(?![\p{L}\p{M}])\.?|[\d०-९٠-٩۰-۹]+(?:,[\d०-९٠-٩۰-۹]{3})*(?:\.[\d०-९٠-٩۰-۹]+)?|[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)?|\/(?!\s*-)|[%₹+×−÷*=.,;।!?-]/giu);
-  const tokens = [...matches].map(match => {
+  const tokens = [];
+  for (const match of matches) {
     const raw = match[0];
     const word = raw.normalize("NFKC").toLowerCase().replaceAll("़", "").replaceAll("’", "'")
       .replace(/[०-९٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (/[०-९]/.test(c) ? 0x966 : /[٠-٩]/.test(c) ? 0x660 : 0x6f0)));
     const abbreviation = word.replace(/[.\s]/gu, "");
     const key = ["rs", "आरएस"].includes(abbreviation) ? abbreviation :
       /^\d[\d,]*(?:\.\d+)?$/.test(word) ? word.replaceAll(",", "") : word;
-    return { word: key, kind: vocabulary.get(key) ?? key, raw, start: match.index, end: match.index + raw.length };
-  });
+    const fused = !vocabulary.has(key) && !numberWords.has(key) && !fusedExclusions.has(key)
+      ? key.match(fusedHindiSuffix)
+      : null;
+    if (fused && numberWords.has(fused[1])) {
+      const splitAt = match.index + fused[1].length;
+      tokens.push({ word: fused[1], kind: vocabulary.get(fused[1]) ?? fused[1], raw: raw.slice(0, fused[1].length), start: match.index, end: splitAt });
+      tokens.push({ word: fused[2], kind: vocabulary.get(fused[2]) ?? fused[2], raw: raw.slice(fused[1].length), start: splitAt, end: match.index + raw.length });
+    } else {
+      tokens.push({ word: key, kind: vocabulary.get(key) ?? key, raw, start: match.index, end: match.index + raw.length });
+    }
+  }
   for (let index = 1; index < tokens.length - 1; index++) {
     if (tokens[index - 1].kind === "currency" && tokens[index].word === "जोर" &&
         ["दिए", "दिये", "दो", "दें"].includes(tokens[index + 1].word)) tokens[index].kind = "sum";

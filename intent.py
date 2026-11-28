@@ -103,12 +103,15 @@ HINDI_NUM_WORDS = {
     "ग्यारह": 11, "ग्यारा": 11, "बारह": 12, "बारा": 12, "तेरह": 13, "तेरा": 13,
     "चौदह": 14, "चौदा": 14, "पंद्रह": 15, "पंद्रा": 15, "पन्द्रह": 15, "पन्द्रा": 15, "पद्रह": 15,
     "सोलह": 16, "सोला": 16, "सत्रह": 17, "सतरा": 17, "अठारह": 18, "अठारा": 18,
-    "बीस": 20, "पच्चीस": 25, "तीस": 30, "चालीस": 40, "पचास": 50,
-    "साठ": 60, "सत्तर": 70, "अस्सी": 80, "नब्बे": 90, "सौ": 100, "सो": 100,
+    "बीस": 20, "बिस": 20, "पच्चीस": 25, "तीस": 30, "चालीस": 40, "पचास": 50,
+    "साठ": 60, "सत्तर": 70, "अस्सी": 80, "नब्बे": 90, "सौ": 100, "सो": 100, "हजार": 1000,
     "ek": 1, "do": 2, "teen": 3, "chaar": 4, "char": 4, "paanch": 5, "panch": 5, "paach": 5,
     "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10, "pandra": 15, "bees": 20,
     "pachaas": 50, "pachas": 50, "sau": 100, "half": 2, "aadha": 2, "double": 2,
 }
+FUSED_NUM_SUFFIX = re.compile(
+    r"^([\u0900-\u097F]+?)(?:की|का|के|वाला|वाली|वाले|दिए|दिये|धिये|दिया|धिया|लिए|लिया|रुपये|रुपए|रुपया|रुपय|में|से)$"
+)
 PRINTED_PRICE_CUE = re.compile(
     r"\b(?:same\s+price|same\s+rate|wahi\s+daam|printed|tagged)\b|वही\s*दाम|उसी\s*भाव|छप[ाे]",
     re.IGNORECASE,
@@ -221,6 +224,10 @@ def _allowed_numbers(utterance, values, context):
     for token in re.findall(r"[\w\u0900-\u097F]+", utterance.casefold()):
         if token in HINDI_NUM_WORDS:
             spoken.add(HINDI_NUM_WORDS[token])
+        elif token not in ("नौका", "चारदीवारी"):
+            m = FUSED_NUM_SUFFIX.match(token)
+            if m and m.group(1) in HINDI_NUM_WORDS:
+                spoken.add(HINDI_NUM_WORDS[m.group(1)])
     low = utterance.casefold()
     if re.search(r"\b(?:half|aadha|adha)\b|आधा|आधे|आधी", low):
         spoken.update({2, 50})
@@ -384,7 +391,7 @@ def _complete(question, deadline):
         "prompt": prompt,
         "grammar": GRAMMAR,
         "temperature": 0,
-        "n_predict": 210,
+        "n_predict": 320,
         "cache_prompt": True,
     }
     remaining = deadline - time.monotonic()

@@ -1,0 +1,413 @@
+import { applyActions, formatConversationalReply, initialState } from "./lesson.mjs";
+import { quantities, tokenize } from "./numbers.mjs";
+
+const LESSON_WORDS = new Set(["copy", "copies", "kopi", "notebook", "notebooks", "pencil", "pencils", "कॉपी", "कॉपियां", "कॉपियाँ", "कॉपियों", "कापी", "पेंसिल", "पेंसिलें", "पेंसिलों"]);
+
+const STOP_WORDS = new Set([
+  "हां", "हाँ", "हा", "यार", "भाई", "अरे", "सुन", "सुनो", "देख", "देखो", "मतलब", "अच्छा", "एकदम",
+  "मैं", "मैंने", "हम", "हमने", "तुम", "आप", "उसमें", "उसमे", "इसमें", "इसमे", "यह", "ये", "वो", "वह",
+  "आज", "अभी", "फिर", "अब", "तो", "भी", "ही", "बस", "और", "तथा", "ऐसी", "ऐसे", "ऐसा", "वाला", "वाली", "वाले",
+  "ली", "लीं", "लिया", "लिए", "लिये", "ले", "लो", "लेना", "लेनी", "लेली", "लेलो", "लेके", "लेकर", "खरीदा", "खरीदी", "खरीदे", "खरीद",
+  "दिया", "दिए", "दिये", "धिया", "धिये", "दी", "दे", "दो", "दें", "देना", "पकड़ा", "पकड़ाए", "पकड़ाये", "कर", "करो", "करें", "किया", "किए", "किये", "करके",
+  "था", "थी", "थे", "है", "हैं", "हुआ", "हुए", "हुई", "रहा", "रही", "रहे", "गया", "गई", "गये", "गए", "बना", "बने",
+  "का", "की", "के", "को", "में", "से", "पर", "पे", "तक", "ने", "हर", "हरेक", "प्रत्येक", "प्रति", "कुल", "मिलाकर", "मिलाके", "सब", "सबका",
+  "पूरे", "पूरा", "सारे", "सारा", "दुकानदार", "बारे", "बात", "कह", "बोल", "कहना", "समझ",
+  "रुपया", "रुपये", "रुपए", "रुपय", "रूपये", "रूपए", "रुपियो", "रुपयो", "नोट", "पैसे", "बिल", "हिसाब", "कीमत", "दाम", "भाव",
+  "काम", "चीज", "चीज़", "चीजें", "चीज़ें", "सामान", "लोग", "लोगों", "दोस्तों", "तरीके", "नहीं", "नही", "ना",
+  "पर्सेंट", "परसेंट", "प्रतिशत", "डिस्काउंट", "छूट", "बचे", "बाकी", "वापस", "कम", "घटा", "जोड़", "ऐड", "एड", "हटा", "निकाल", "बाँट", "बांट", "आधा", "आधे", "आधी",
+  "hey", "hi", "hello", "bro", "dude", "yaar", "bhai", "haan", "han", "ok", "okay", "please", "pls",
+  "i", "we", "you", "me", "my", "our", "he", "she", "they", "it", "this", "that", "these", "those",
+  "bought", "buy", "got", "get", "getting", "took", "take", "taking", "purchased", "purchase", "ordered", "order",
+  "have", "had", "has", "was", "were", "is", "are", "am", "make", "made", "give", "gave", "given", "paid", "pay", "paying",
+  "and", "or", "then", "also", "more", "extra", "another", "other", "with", "of", "for", "at", "in", "on", "to", "from", "by", "as",
+  "a", "an", "the", "some", "each", "every", "per", "apiece", "total", "altogether", "overall", "combined",
+  "rupee", "rupees", "rs", "inr", "bucks", "dollars", "note", "cash", "bill", "amount", "price", "rate", "cost",
+  "people", "persons", "friends", "ways", "members", "item", "items", "thing", "things", "percent", "pct",
+  "discount", "off", "gst", "tax", "tip", "change", "left", "back", "remove", "delete", "drop", "add", "added",
+  "split", "share", "divide", "divided", "half", "halve", "double", "twice", "not", "no", "instead", "actually", "sorry",
+  "maine", "humne", "usme", "usmein", "isme", "ismein", "phir", "fir", "ab", "abhi", "kar", "karo", "karke",
+  "le", "li", "liya", "liye", "leke", "lekar", "kharida", "kharidi", "kharide", "di", "diya", "diye", "pakda", "pakdaye",
+  "wale", "wali", "wala", "ka", "ki", "ke", "ko", "me", "mein", "se", "pe", "par", "har", "kul", "milakar", "milake",
+  "nahi", "nahin", "ek", "kaam", "hata", "jod", "baant", "aadha", "adha", "dugna", "log", "logo", "logon", "ban", "bana", "hue", "hua",
+]);
+
+const CONTAINERS = new Set([
+  "plate", "plates", "cup", "cups", "glass", "glasses", "bowl", "bowls", "packet", "packets", "pack", "packs",
+  "bottle", "bottles", "box", "boxes", "piece", "pieces", "pc", "pcs", "kg", "kilo", "kilos", "gram", "grams",
+  "gm", "liter", "litre", "liters", "litres", "dozen", "dozens", "pair", "pairs", "set", "sets", "bag", "bags",
+  "प्लेट", "कप", "गिलास", "कटोरी", "पैकेट", "बोतल", "डिब्बा", "पीस", "नग", "किलो", "ग्राम", "लीटर", "दर्जन", "जोड़ी", "थैली",
+]);
+
+const ITEM_CANON = new Map([
+  ["समोसा", "samosa"], ["समोसे", "samosa"], ["समोसो", "samosa"], ["samosas", "samosa"],
+  ["चाय", "chai"], ["चाई", "chai"], ["चायें", "chai"], ["चाये", "chai"], ["chay", "chai"], ["chais", "chai"], ["tea", "tea"], ["teas", "tea"],
+  ["कॉफी", "coffee"], ["काफी", "coffee"], ["coffees", "coffee"],
+  ["बर्गर", "burger"], ["बर्गर्स", "burger"], ["burgers", "burger"],
+  ["पिज़्ज़ा", "pizza"], ["पिज्जा", "pizza"], ["pizzas", "pizza"],
+  ["मोमो", "momos"], ["मोमोस", "momos"], ["मोमोज", "momos"], ["momo", "momos"],
+  ["कोक", "coke"], ["cokes", "coke"],
+  ["पेप्सी", "pepsi"],
+  ["लस्सी", "lassi"],
+  ["पानी", "water"], ["वाटर", "water"],
+  ["दूध", "milk"], ["doodh", "doodh"],
+  ["सब्जी", "sabzi"], ["सब्ज़ी", "sabzi"], ["सब्जियां", "sabzi"],
+  ["दही", "dahi"],
+  ["पनीर", "paneer"],
+  ["रोटी", "roti"], ["रोटियां", "roti"], ["रोटियाँ", "roti"], ["rotis", "roti"],
+  ["पराठा", "paratha"], ["परांठा", "paratha"], ["पराठे", "paratha"],
+  ["ब्रेड", "bread"],
+  ["बिस्कुट", "biscuit"], ["biscuits", "biscuit"],
+  ["चॉकलेट", "chocolate"], ["chocolates", "chocolate"],
+  ["टॉफी", "toffee"], ["toffees", "toffee"],
+  ["आइसक्रीम", "icecream"],
+  ["केक", "cake"], ["cakes", "cake"],
+  ["जलेबी", "jalebi"],
+  ["कचौड़ी", "kachori"], ["कचोरी", "kachori"],
+  ["सेब", "apple"], ["apples", "apple"],
+  ["आम", "mango"], ["aam", "mango"], ["mangoes", "mango"],
+  ["केला", "banana"], ["केले", "banana"], ["bananas", "banana"],
+  ["संतरा", "orange"], ["संतरे", "orange"], ["oranges", "orange"],
+  ["अंडा", "egg"], ["अंडे", "egg"], ["eggs", "egg"],
+  ["किताब", "book"], ["किताबें", "book"], ["books", "book"],
+  ["पेन", "pen"], ["कलम", "pen"], ["pens", "pen"],
+  ["टिकट", "ticket"], ["tickets", "ticket"],
+  ["शर्ट", "shirt"], ["shirts", "shirt"],
+  ["चावल", "rice"], ["दाल", "dal"], ["आटा", "atta"],
+]);
+
+const PAY_RE = /(?:\b(?:paid|gave|given|pay|paying|cash|bucks|note|pakda|pakdae|pakdaye|diya|diye|dia)\b|दिए|दिये|दिया|धिये|धिया|पकड़ा|पकड़ाए|पकड़ाये|नोट|चुकता)/iu;
+const PCT_ADD_RE = /(?:\b(?:tax|gst|tip|extra|add|added|increase|plus|badha)\b|टैक्स|जीएसटी|जोड़|बढ़ा)/iu;
+const SHARE_RE = /(?:\b(?:share|split|divide|divided|among|people|persons|friends|ways|members|baant|bant|sabko)\b|बाँट|बांट|लोग|लोगों|दोस्तों|सबको|हिस्से)/iu;
+const SUB_RE = /(?:\b(?:subtract|minus|less|deduct|reduce|remove|discount|off|kam|ghata|ghatae|ghataya)\b|घटा|घटाया|घटाए|कम|माइनस|काट|डिस्काउंट|छूट)/iu;
+const ADD_RE = /(?:\b(?:add|added|plus|extra|increase|jod|badha)\b|जोड़|जोड़ा|जोड़िए|बढ़ा|एड|ऐड|डाल)/iu;
+const TOTAL_SCOPE_RE = /(?:\b(?:total|altogether|combined|all\s+together|kul|milakar|milake|sabka)\b|कुल|मिलाकर|मिलाके|सबका)/iu;
+const EACH_SCOPE_RE = /(?:\b(?:each|every|per|apiece|har|harek|prati|pratyek)\b|हर|हरेक|प्रत्येक|प्रति|वाले|वाली|वाला)/iu;
+const PRINTED_PRICE_RE = /\b(?:same\s+price|same\s+rate|wahi\s+daam|printed)\b|वही\s*दाम|उसी\s*भाव|छप/iu;
+
+function normItem(rawWord) {
+  if (!rawWord) return "";
+  const w = rawWord.normalize("NFKC").toLowerCase().replaceAll("़", "");
+  if (ITEM_CANON.has(w)) return ITEM_CANON.get(w);
+  if (/^[a-z]+ies$/i.test(w) && w.length > 4) return `${w.slice(0, -3)}y`;
+  if (/^[a-z]+s$/i.test(w) && w.length > 3 && !w.endsWith("ss")) return w.slice(0, -1);
+  return w;
+}
+
+function matchExistingCartItem(items, tokens) {
+  if (!items?.length) return null;
+  for (const tok of tokens) {
+    const candidate = normItem(tok.word);
+    if (!candidate || STOP_WORDS.has(tok.word)) continue;
+    const hit = items.find(it => {
+      const n = normItem(it.name);
+      return n === candidate || it.name.toLowerCase() === tok.word;
+    });
+    if (hit) return hit;
+  }
+  return items.length === 1 ? items[0] : null;
+}
+
+function isTokenInsideNumber(index, nums) {
+  return nums.some(n => index >= n.start && index < n.end);
+}
+
+const VERB_BEFORE_DO = new Set([
+  "कर", "जोड़", "घटा", "हटा", "निकाल", "डाल", "बाँट", "बांट", "दे", "मान", "रख",
+  "बता", "समझा", "खोल", "बदल", "बढ़ा", "कम", "छोड़", "लगा", "काट", "बेच", "खरीद",
+  "kar", "jod", "ghata", "hata", "nikal", "daal", "baant", "bant", "de", "maan", "rakh", "bata",
+]);
+const IDIOM_AFTER_EK = new Set(["काम", "बात", "मिनट", "सेकंड", "पल", "दफा", "बार", "kaam", "baat", "minute", "second"]);
+
+function commerceQuantities(tokens) {
+  return quantities(tokens).filter(num => {
+    const first = tokens[num.start];
+    const prev = tokens[num.start - 1];
+    const next = tokens[num.end];
+    // "कर दो", "हटा दो", "बाँट दो": final/pre-punctuation "दो" after an action verb is auxiliary, not 2.
+    if (["दो", "do"].includes(first?.word) && VERB_BEFORE_DO.has(prev?.word) &&
+        (!next || [".", ",", ";", "।", "!", "?", "aur", "और", "then", "फिर"].includes(next.kind))) {
+      return false;
+    }
+    // "एक काम कर", "एक बात": idiomatic filler "one thing", not item quantity 1.
+    if (["एक", "ek"].includes(first?.word) && IDIOM_AFTER_EK.has(next?.word)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function hasCompleteClauseBeforeComma(tokens) {
+  const txt = tokens.map(t => t.word).join(" ");
+  const nums = commerceQuantities(tokens);
+  if (tokens.some(t => t.kind === "percent") && nums.length >= 1) return true;
+  if ((PAY_RE.test(txt) || SHARE_RE.test(txt)) && nums.length >= 1) return true;
+  const name = findItemName(tokens, nums);
+  if (name && nums.length >= 2) return true;
+  if (name && nums.length === 1 && hasPriceMarker(tokens, nums[0])) return true;
+  return false;
+}
+
+function splitCommerceClauses(tokens) {
+  const firstBreak = [];
+  let cur = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if ([".", ";", "।", "!", "?", "then"].includes(t.kind)) {
+      if (cur.length) firstBreak.push(cur);
+      cur = [];
+    } else if (t.kind === ",") {
+      const next = tokens[i + 1];
+      const rightSlice = tokens.slice(i + 1);
+      const rightTxt = rightSlice.map(x => x.word).join(" ");
+      const splitComma = next?.kind === "plus" ||
+        (hasCompleteClauseBeforeComma(cur) && (commerceQuantities(rightSlice).length > 0 &&
+          (PAY_RE.test(rightTxt) || SHARE_RE.test(rightTxt) || rightSlice.some(x => x.kind === "percent") || Boolean(findItemName(rightSlice, commerceQuantities(rightSlice))))));
+      if (splitComma) {
+        if (cur.length) firstBreak.push(cur);
+        cur = [];
+      }
+    } else {
+      cur.push(t);
+    }
+  }
+  if (cur.length) firstBreak.push(cur);
+
+  const out = [];
+  for (const clause of firstBreak) {
+    const nums = commerceQuantities(clause);
+    let start = 0;
+    for (let i = 0; i < clause.length; i++) {
+      if (isTokenInsideNumber(i, nums)) continue;
+      const w = clause[i].word;
+      const twoWordSplit = w === "में" && clause[i + 1]?.word === "से"
+        ? 2
+        : (["mein", "me"].includes(w) && clause[i + 1]?.word === "se")
+          ? 2
+          : (["plus", "leke", "lekar", "karke", "deke", "dekar", "लेके", "लेकर", "करके", "देके", "देकर"].includes(w) ||
+              clause[i].kind === "plus" || w === "with")
+            ? 1
+            : 0;
+      if (!twoWordSplit) continue;
+      const left = clause.slice(start, i);
+      const right = clause.slice(i + twoWordSplit);
+      const lNums = commerceQuantities(left);
+      const rNums = commerceQuantities(right);
+      const rText = right.map(t => t.word).join(" ");
+      const rHasAction = rNums.length > 0 && (
+        PAY_RE.test(rText) || SHARE_RE.test(rText) || ADD_RE.test(rText) ||
+        SUB_RE.test(rText) || right.some(t => t.kind === "percent") || rNums.length >= 1
+      ) || /\b(?:half|aadha|adha|double|twice)\b|आधा|आधे|दुगना/iu.test(rText);
+      if (lNums.length > 0 && rHasAction) {
+        out.push(left);
+        start = i + twoWordSplit;
+        i += twoWordSplit - 1;
+      }
+    }
+    const tail = clause.slice(start);
+    if (tail.length) out.push(tail);
+  }
+  return out.filter(c => c.length > 0);
+}
+
+function findItemName(tokens, nums) {
+  const candidates = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (isTokenInsideNumber(i, nums)) continue;
+    const t = tokens[i];
+    if (!/[\p{L}]/u.test(t.word)) continue;
+    if (STOP_WORDS.has(t.word) || CONTAINERS.has(t.word) || LESSON_WORDS.has(t.word)) continue;
+    if (["percent", "currency", "every", "all", "subtract", "add", "sum", "multiply", "divide", "no", "result", "correction", "undo", "then", "plus"].includes(t.kind)) continue;
+    candidates.push(normItem(t.word));
+  }
+  return candidates[0] || "";
+}
+
+function hasPriceMarker(tokens, num) {
+  const prev = tokens[num.start - 1];
+  const next = tokens[num.end];
+  const afterNext = tokens[num.end + 1];
+  if (next?.kind === "currency" || prev?.kind === "currency") return true;
+  if (next && ["वाले", "वाली", "वाला", "की", "का", "के", "at", "for", "per", "each", "apiece", "@"].includes(next.word)) return true;
+  if (prev && ["at", "for", "@", "Rs", "rs"].includes(prev.word)) return true;
+  if (next?.word === "rupees" || afterNext?.word === "के" || afterNext?.word === "की") return true;
+  return false;
+}
+
+function hasCountMarker(tokens, num) {
+  const next = tokens[num.end];
+  if (!next) return false;
+  if (CONTAINERS.has(next.word)) return true;
+  return /[\p{L}]/u.test(next.word) && !STOP_WORDS.has(next.word) && !["percent", "currency"].includes(next.kind);
+}
+
+function parseClauseOps(tokens, activeCart, textAll) {
+  const nums = commerceQuantities(tokens);
+  const clauseText = tokens.map(t => t.word).join(" ");
+  const words = new Set(tokens.map(t => t.kind));
+
+  // Halve / double
+  if (/\b(?:half|aadha|adha)\b|आधा|आधे|आधी/iu.test(clauseText) && nums.length === 0) {
+    return [{ op: "halve" }];
+  }
+  if (/\b(?:double|twice|dugna|doguna)\b|दुगना|दोगुना/iu.test(clauseText) && nums.length === 0) {
+    return [{ op: "double" }];
+  }
+
+  // Percentage off / tax
+  if ((words.has("percent") || /प्रतिशत|परसेंट|percent/iu.test(clauseText)) && nums.length === 1 && nums[0].amount > 0 && nums[0].amount <= 100) {
+    const isAdd = !SUB_RE.test(clauseText) && PCT_ADD_RE.test(clauseText);
+    return [{ op: isAdd ? "pct_add" : "pct_off", a: nums[0].amount }];
+  }
+
+  // Share / split among people
+  if (SHARE_RE.test(clauseText) && nums.length === 1 && nums[0].amount >= 1) {
+    return [{ op: "share", a: nums[0].amount }];
+  }
+
+  const itemName = findItemName(tokens, nums);
+
+  // Payment / cash handed over
+  if (PAY_RE.test(clauseText) && nums.length === 1 && !itemName && !/\b(?:nahi|not|no)\b|नहीं/iu.test(clauseText)) {
+    return [{ op: "pay", a: nums[0].amount }];
+  }
+
+  // Standalone add/sub adjustment without item noun
+  if (!itemName && nums.length === 1 && nums[0].amount > 0) {
+    if (SUB_RE.test(clauseText)) {
+      const scope = EACH_SCOPE_RE.test(clauseText) && !TOTAL_SCOPE_RE.test(clauseText) ? "each" : "total";
+      return [{ op: "sub", a: nums[0].amount, scope }];
+    }
+    if (ADD_RE.test(clauseText)) {
+      const scope = EACH_SCOPE_RE.test(clauseText) && !TOTAL_SCOPE_RE.test(clauseText) ? "each" : "total";
+      return [{ op: "add", a: nums[0].amount, scope }];
+    }
+  }
+
+  // Shopping item extraction (needs a real non-lesson item noun or existing cart context)
+  if (itemName && nums.length >= 1 && !SUB_RE.test(clauseText)) {
+    let count = 1;
+    let price = null;
+    if (nums.length === 1) {
+      if (!hasPriceMarker(tokens, nums[0]) && !tokens.some(t => t.kind === "currency")) return [];
+      price = nums[0].amount;
+      if (price <= 0 && PRINTED_PRICE_RE.test(textAll)) return [];
+    } else {
+      const [first, second] = nums;
+      const firstPrice = hasPriceMarker(tokens, first);
+      const secondPrice = hasPriceMarker(tokens, second);
+      const firstCount = hasCountMarker(tokens, first);
+      const secondCount = hasCountMarker(tokens, second);
+      if (secondPrice && !firstPrice) {
+        count = first.amount;
+        price = second.amount;
+      } else if (firstPrice && !secondPrice) {
+        price = first.amount;
+        count = second.amount;
+      } else if (firstCount && !secondCount) {
+        count = first.amount;
+        price = second.amount;
+      } else if (secondCount && !firstCount) {
+        count = second.amount;
+        price = first.amount;
+      } else {
+        count = first.amount;
+        price = second.amount;
+      }
+    }
+    if (count > 0 && price > 0) {
+      const scope = TOTAL_SCOPE_RE.test(clauseText) && !EACH_SCOPE_RE.test(clauseText) ? "total" : "each";
+      return [{ op: "item", name: itemName, a: count, b: price, scope }];
+    }
+  }
+
+  // Fallback for "har <item> <price> aur aisi <count>" handled across adjacent clauses cleanly
+  if (!itemName && nums.length === 1 && activeCart.length && /\b(?:each|total)\b|लिए|लिया|खरीद/iu.test(clauseText)) {
+    return [{ op: "recount", name: activeCart.at(-1).name, a: nums[0].amount }];
+  }
+  return [];
+}
+
+export function parseConversationalMath(before, problem, transcript, uiLang = "hi") {
+  if (problem.challenge || typeof transcript !== "string" || !transcript.trim()) return null;
+  const text = transcript.trim();
+  const tokens = tokenize(text);
+  if (!tokens.length) return null;
+
+  const lowText = text.toLowerCase();
+  if (/^\s*(?:undo|अंडू|पिछला\s*हटाओ)\s*$/iu.test(lowText)) {
+    return { ...before, _undo: true, coach: null };
+  }
+  if (/^\s*(?:reset|restart|clear\s*all|start\s*over|शुरू\s*से|फिर\s*से)\s*$/iu.test(lowText)) {
+    return { ...initialState(), _reset: true };
+  }
+
+  const cartItems = before.strategy?.type === "cart" ? before.strategy.items : [];
+
+  // Existing-cart editing commands (add_count, remove_item, recount/reprice)
+  if (cartItems.length) {
+    const nums = commerceQuantities(tokens);
+    const targetItem = matchExistingCartItem(cartItems, tokens);
+
+    if (targetItem && /\b(?:remove|delete|drop|cancel|hata|nikal)\b|हटा|निकाल|कैंसिल/iu.test(text) && !nums.length) {
+      const next = applyActions(before, problem, [{ op: "remove_item", name: targetItem.name }], text, "", "steps");
+      if (next) {
+        const reply = formatConversationalReply(next, problem, "", uiLang);
+        return reply ? { ...next, coach: { text: reply } } : next;
+      }
+    }
+
+    if (targetItem && nums.length === 1 && /\b(?:more|aur|extra|add|jod|daal)\b|और|जोड़|डाल|एड|ऐड/iu.test(text) &&
+        !/\b(?:nahi|instead|not)\b|नहीं/iu.test(text)) {
+      const next = applyActions(before, problem, [{ op: "add_count", name: targetItem.name, a: nums[0].amount }], text, "", "steps");
+      if (next) {
+        const reply = formatConversationalReply(next, problem, "", uiLang);
+        return reply ? { ...next, coach: { text: reply } } : next;
+      }
+    }
+
+    if (targetItem && nums.length === 2 && /\b(?:nahi|instead|not)\b|नहीं|बदले|जगह/iu.test(text)) {
+      const isPrice = tokens.some(t => t.kind === "currency") || /\b(?:price|rate|ka|ki|ke)\b|दाम|रुपय|वाले/iu.test(text);
+      const next = applyActions(
+        before,
+        problem,
+        [{ op: isPrice ? "reprice" : "recount", name: targetItem.name, a: nums[1].amount }],
+        text,
+        "",
+        "steps",
+      );
+      if (next) {
+        const reply = formatConversationalReply(next, problem, "", uiLang);
+        return reply ? { ...next, coach: { text: reply } } : next;
+      }
+    }
+  }
+
+  const clauses = splitCommerceClauses(tokens);
+  const ops = [];
+  let runningItems = [...cartItems];
+  for (const clauseTokens of clauses) {
+    const clauseOps = parseClauseOps(clauseTokens, runningItems, text);
+    for (const op of clauseOps) {
+      if (op.op === "item") runningItems.push({ name: op.name, count: op.a, price: op.b });
+      ops.push(op);
+    }
+  }
+
+  if (!ops.length) return null;
+  const hasRealItem = ops.some(op => op.op === "item");
+  // On school lesson problems, only intercept via commerce parser if a new non-lesson cart item
+  // or cart action was introduced so ambiguous lesson wording ("छूट मिली") keeps exact lesson behavior.
+  if (!problem.free && !before.strategy && !hasRealItem) return null;
+  if (!problem.free && before.strategy?.type !== "cart" && !hasRealItem && !ops.some(op => op.op === "pay" || op.op === "share")) {
+    return null;
+  }
+
+  const next = applyActions(before, problem, ops, text, "", "steps");
+  if (!next) return null;
+  const finalReply = formatConversationalReply(next, problem, "", uiLang);
+  const enriched = finalReply && !next.prompt ? { ...next, coach: { text: finalReply } } : next;
+  if (!problem.free && enriched.strategy?.type === "cart" && before.strategy?.type !== "cart") {
+    return { ...enriched, _switchToStudio: true };
+  }
+  return enriched;
+}

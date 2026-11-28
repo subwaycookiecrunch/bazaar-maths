@@ -32,9 +32,9 @@ INTERPRETING = threading.BoundedSemaphore(1)
 SPEAKING = threading.BoundedSemaphore(1)
 
 WHISPER_PROMPTS = {
-    "hi": "कॉपियों और पेंसिलों का हिसाब। रुपये, मान ली, घटाए, जोड़े, गुणा, भाग, हर कॉपी के, कुल मिलाकर।",
-    "en": "Bazaar Maths notebook calculation. rupees, discount, change, multiply, divide, each, altogether.",
-    "auto": "Hindi, Hinglish, and English maths calculation. रुपये, rupees, copy, pencil, samosa, chai, मान ली, घटाए, जोड़े, discount, change, each, total.",
+    "hi": "मैंने चार कॉपियाँ सौ रुपये की मान ली और फिर पंद्रह प्रतिशत की छूट ली। हाँ यार चार समोसे पंद्रह के और दो चाय दस की ले ली और सौ रुपये दिए।",
+    "en": "I bought four notebooks at 100 rupees each, took a 15 percent discount, and paid 500 rupees altogether.",
+    "auto": "हाँ यार मैंने चार समोसे पंद्रह के और दो चाय दस की ले ली और सौ रुपये दिए। har copy 100 rupay ki thi aur 15 percent discount ke baad bill bana. I bought 3 burgers at 60 each and paid 200.",
 }
 
 
@@ -216,7 +216,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, **kwargs)
 
     def setup(self):
-        self.request.settimeout(15)
+        self.request.settimeout(30)
         super().setup()
 
     def log_message(self, format, *args):

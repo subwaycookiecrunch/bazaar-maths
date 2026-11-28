@@ -694,3 +694,21 @@ test("Early release during opening honors actual hold duration, Escape cancels, 
   mockWindow.dispatchEvent(new MockEvent("keydown", { code: "Escape" }));
   assert.equal(voice.dataset.phase, "ready");
 });
+
+test("Clicking a lesson tab with mouse blurs focus so Space Hold-to-Talk starts immediately", async () => {
+  const voice = elements.get("voice");
+  const studioBtn = problemButtons[3];
+  studioBtn.focus();
+  assert.equal(mockDocument.activeElement, studioBtn);
+  studioBtn.dispatchEvent(new MockEvent("click", { detail: 1 }));
+  assert.notEqual(mockDocument.activeElement, studioBtn);
+
+  fakeNow = 28000;
+  const downEv = new MockEvent("keydown", { code: "Space" });
+  mockWindow.dispatchEvent(downEv);
+  assert.equal(downEv.defaultPrevented, true);
+  await waitFor(() => voice.dataset.phase === "listening", "Space starts Hold-to-Talk after clicking tab");
+  assert.equal(voice.dataset.hold, "true");
+  mockWindow.dispatchEvent(new MockEvent("keydown", { code: "Escape" }));
+  assert.equal(voice.dataset.phase, "ready");
+});
